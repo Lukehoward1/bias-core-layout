@@ -7,7 +7,7 @@
 // (live ticks pass through ChartEngine's liveBar prop directly).
 // ─────────────────────────────────────────────────────────────
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { OhlcDataPoint } from '@/lib/mockOhlcData';
 import type { MarketContext } from '@/services/contextEngine';
 import type { CalendarEvent } from '@/data/calendarEvents';
@@ -151,22 +151,65 @@ export function ChartOverlayController({
     { label: 'Swings',   active: showSwings,   set: setShowSwings,  title: 'SH = swing high · SL = swing low (this timeframe)' },
   ];
 
+  // Conditional fade: show only when the row has clipped content to the right.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [showFade, setShowFade] = useState(false);
+  const updateFade = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) { setShowFade(false); return; }
+    setShowFade(el.scrollWidth > el.clientWidth + el.scrollLeft + 2);
+  }, []);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const raf = requestAnimationFrame(updateFade);
+    el.addEventListener('scroll', updateFade, { passive: true });
+    window.addEventListener('resize', updateFade, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      el.removeEventListener('scroll', updateFade);
+      window.removeEventListener('resize', updateFade);
+    };
+  }, [updateFade]);
+
+  // right uses CSS vars set by CandlestickChart:
+  //   --price-axis-width  actual LWC axis width (reported via onAxisWidthChange)
+  //   --toolbar-width     32px mobile / 40px lg+
+  //   --fs-panel-width    drawer width when open (fullscreen only)
   return (
-    <div className="absolute bottom-8 left-24 z-20 flex gap-1 pointer-events-auto overflow-x-auto max-w-[calc(100%-220px)]">
-      {toggles.map(({ label, active, set, title }) => (
-        <button
-          key={label}
-          onClick={() => set(!active)}
-          title={title}
-          className={`shrink-0 text-[9px] lg:text-[10px] px-1 lg:px-1.5 py-0.5 rounded border transition-colors select-none ${
-            active
-              ? 'border-border/60 bg-background/80 text-foreground'
-              : 'border-border/20 bg-background/50 text-muted-foreground/60'
-          }`}
+    <div
+      className="absolute bottom-8 left-16 lg:left-24 z-20 pointer-events-none"
+      style={{ right: 'calc(var(--price-axis-width, 76px) + var(--toolbar-width, 40px) + 8px + var(--fs-panel-width, 0px))' }}
+    >
+      <div className="relative">
+        <div
+          ref={scrollRef}
+          className="flex gap-1 pointer-events-auto overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          {label}
-        </button>
-      ))}
+          {toggles.map(({ label, active, set, title }) => (
+            <button
+              key={label}
+              onClick={() => set(!active)}
+              title={title}
+              className={`shrink-0 text-[11px] lg:text-[10px] h-7 lg:h-auto px-1.5 py-0 lg:py-0.5 flex items-center rounded border transition-colors select-none whitespace-nowrap ${
+                active
+                  ? 'border-border/60 bg-background/80 text-foreground'
+                  : 'border-border/20 bg-background/50 text-muted-foreground/60'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {/* Right-edge fade — only rendered when content is clipped (scrollWidth > visible width).
+            Bounded by the outer div so it never overlaps the price axis or last-price label. */}
+        {showFade && (
+          <div
+            className="absolute right-0 top-0 bottom-0 w-6 bg-gradient-to-l from-background/70 to-transparent pointer-events-none lg:hidden"
+            aria-hidden
+          />
+        )}
+      </div>
     </div>
   );
 }

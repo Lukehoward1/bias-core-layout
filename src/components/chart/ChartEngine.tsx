@@ -306,6 +306,8 @@ export interface ChartEngineProps {
   onCrosshairMove?: (bar: OhlcDataPoint | null) => void;
   /** Called when user clicks an event-marker on the chart. */
   onEventMarkerClick?: (event: CalendarEvent) => void;
+  /** Fires with the rendered price-axis width in px so the parent can expose it as a CSS var. */
+  onAxisWidthChange?: (px: number) => void;
   /** Pair string used by the OHLC-hover formatter. */
   pair: string;
   /** True → OHLC tooltip near crosshair. */
@@ -408,6 +410,7 @@ export const ChartEngine = forwardRef<ChartEngineRef, ChartEngineProps>(
       formatPrice,
       formatTime,
       chartSettings,
+      onAxisWidthChange,
     },
     ref,
   ) {
@@ -434,6 +437,8 @@ export const ChartEngine = forwardRef<ChartEngineRef, ChartEngineProps>(
     // Stable ref so the pill click handler never captures a stale callback.
     const onEventMarkerClickRef = useRef(onEventMarkerClick);
     useEffect(() => { onEventMarkerClickRef.current = onEventMarkerClick; });
+    const onAxisWidthChangeRef = useRef(onAxisWidthChange);
+    useEffect(() => { onAxisWidthChangeRef.current = onAxisWidthChange; }, [onAxisWidthChange]);
     // Ref kept current so the range-change subscription reads fresh overlays.
     const overlaysRef = useRef(overlays);
     useEffect(() => { overlaysRef.current = overlays; });
@@ -782,6 +787,7 @@ export const ChartEngine = forwardRef<ChartEngineRef, ChartEngineProps>(
 
     const handleReset = useCallback(() => {
       chartRef.current?.timeScale().fitContent();
+      chartRef.current?.priceScale('right').setAutoScale(true);
     }, []);
 
     useImperativeHandle(ref, () => ({
@@ -873,11 +879,14 @@ export const ChartEngine = forwardRef<ChartEngineRef, ChartEngineProps>(
       const initGridColor     = initS.gridColor     ?? initC.gridColor;
       const initCrosshairColor = initS.crosshairColor ?? initC.crosshairColor;
 
+      const initIsMobile = window.matchMedia('(max-width: 1023px)').matches;
+
       const chart = createChart(containerRef.current, {
         layout: {
           background: { color: initBg },
           textColor: initC.textColor,
           fontFamily: 'Inter, system-ui, sans-serif',
+          fontSize: initIsMobile ? 10 : 12,
         },
         grid: {
           vertLines: { color: initS.gridVertical ? initGridColor : 'transparent' },
@@ -907,7 +916,7 @@ export const ChartEngine = forwardRef<ChartEngineRef, ChartEngineProps>(
           borderColor: initC.axisBorderColor,
           timeVisible: true,
           secondsVisible: false,
-          rightOffset: 8,
+          rightOffset: initIsMobile ? 3 : 8,
         },
         handleScroll: {
           mouseWheel: true,
@@ -954,6 +963,8 @@ export const ChartEngine = forwardRef<ChartEngineRef, ChartEngineProps>(
           height: containerRef.current.clientHeight,
         });
         computeNewsPills();
+        const axisW = chartRef.current.priceScale('right').width();
+        if (axisW > 0) onAxisWidthChangeRef.current?.(axisW);
       };
       const resizeObserver = new ResizeObserver(() => {
         if (rafId !== null) cancelAnimationFrame(rafId);
@@ -961,6 +972,81 @@ export const ChartEngine = forwardRef<ChartEngineRef, ChartEngineProps>(
       });
       if (containerRef.current) resizeObserver.observe(containerRef.current);
       handleResize();
+
+      // ── Touch price-axis scaling ───────────────────────────────
+      // The library's axisPressedMouseMove / axisDoubleClickReset are mouse-only.
+      // We intercept touch events that start inside the right price-axis strip,
+      // then drive the price scale ourselves via setAutoScale / setVisibleRange.
+      // Touches outside the axis zone are left untouched so LWC pan/pinch works.
+      let axisTouchActive = false; // true while a drag on the axis is in progress
+      let axisTouchMoved  = false; // true once movement threshold crossed
+      let axisTouchStartY = 0;
+      let axisTouchLastY  = 0;
+      let axisTouchLastTap = 0;    // Date.now() of previous tap on the axis (double-tap guard)
+      const AXIS_SENSITIVITY = 0.004; // scale factor per pixel
+      const DOUBLE_TAP_MS    = 350;
+
+      const axisTouchZoneX = (clientX: number): boolean => {
+        const rect = containerRef.current?.getBoundingClientRect();
+        if (!rect) return false;
+        // Use the live price-scale width; fall back to 80px when scale not yet rendered.
+        // Guarantee at least 44px hit area regardless of axis width on narrow screens.
+        const axisW = chart.priceScale('right').width();
+        return clientX >= rect.right - Math.max(44, axisW > 0 ? axisW + 6 : 80);
+      };
+
+      const onAxisTouchStart = (e: TouchEvent) => {
+        if (e.touches.length !== 1) return;
+        const t = e.touches[0];
+        if (!axisTouchZoneX(t.clientX)) { axisTouchActive = false; return; }
+        axisTouchActive  = true;
+        axisTouchMoved   = false;
+        axisTouchStartY  = t.clientY;
+        axisTouchLastY   = t.clientY;
+        // Prevent LWC and the browser from handling this touch entirely.
+        e.preventDefault();
+      };
+
+      const onAxisTouchMove = (e: TouchEvent) => {
+        if (!axisTouchActive || e.touches.length !== 1) return;
+        e.preventDefault();
+        const t = e.touches[0];
+        if (!axisTouchMoved && Math.abs(t.clientY - axisTouchStartY) > 5) {
+          axisTouchMoved = true;
+          // Disable autoscale exactly once at drag-start so setVisibleRange has effect.
+          chart.priceScale('right').setAutoScale(false);
+        }
+        if (!axisTouchMoved) return;
+        const dy = t.clientY - axisTouchLastY;
+        axisTouchLastY = t.clientY;
+        const range = chart.priceScale('right').getVisibleRange();
+        if (!range) return;
+        // Drag down → expand range (zoom out); drag up → compress (zoom in).
+        const mid    = (range.from + range.to) / 2;
+        const half   = (range.to - range.from) / 2;
+        const factor = Math.exp(dy * AXIS_SENSITIVITY);
+        chart.priceScale('right').setVisibleRange({ from: mid - half * factor, to: mid + half * factor });
+      };
+
+      const onAxisTouchEnd = () => {
+        if (axisTouchActive && !axisTouchMoved) {
+          // Was a tap — detect double-tap to restore autoscale.
+          const now = Date.now();
+          if (now - axisTouchLastTap < DOUBLE_TAP_MS) {
+            chart.priceScale('right').setAutoScale(true);
+            axisTouchLastTap = 0;
+          } else {
+            axisTouchLastTap = now;
+          }
+        }
+        axisTouchActive = false;
+        axisTouchMoved  = false;
+      };
+
+      chartEl.addEventListener('touchstart',  onAxisTouchStart, { passive: false });
+      chartEl.addEventListener('touchmove',   onAxisTouchMove,  { passive: false });
+      chartEl.addEventListener('touchend',    onAxisTouchEnd);
+      chartEl.addEventListener('touchcancel', onAxisTouchEnd);
 
       return () => {
         if (rafId !== null) cancelAnimationFrame(rafId);
@@ -976,6 +1062,10 @@ export const ChartEngine = forwardRef<ChartEngineRef, ChartEngineProps>(
         chartEl.removeEventListener('pointerdown', onVDown);
         window.removeEventListener('pointerup', onVUp);
         chartEl.removeEventListener('wheel', onVWheel);
+        chartEl.removeEventListener('touchstart',  onAxisTouchStart);
+        chartEl.removeEventListener('touchmove',   onAxisTouchMove);
+        chartEl.removeEventListener('touchend',    onAxisTouchEnd);
+        chartEl.removeEventListener('touchcancel', onAxisTouchEnd);
         stopVLoop();
         if (vStopTimer) clearTimeout(vStopTimer);
         if (mainSeriesRef.current && swingSegPrimRef.current) {
@@ -989,6 +1079,29 @@ export const ChartEngine = forwardRef<ChartEngineRef, ChartEngineProps>(
         highlightSeriesRef.current = [];
       };
     }, [computeNewsPills]);
+
+    // Mobile chart options: smaller axis font + tighter rightOffset below lg.
+    // Runs once after mount (init-chart effect above is defined first and runs first),
+    // then a matchMedia listener keeps options current across rotations and resizes.
+    // No chart remount — applyOptions preserves zoom, scroll, and live bar state.
+    useEffect(() => {
+      const chart = chartRef.current;
+      if (!chart) return;
+      const mql = window.matchMedia('(max-width: 1023px)');
+      const handler = (e: MediaQueryListEvent) => {
+        chart.applyOptions({
+          layout: { fontSize: e.matches ? 10 : 12 },
+          timeScale: { rightOffset: e.matches ? 3 : 8 },
+        });
+        // Axis auto-resizes with font; report new width after layout.
+        requestAnimationFrame(() => {
+          const w = chart.priceScale('right').width();
+          if (w > 0) onAxisWidthChangeRef.current?.(w);
+        });
+      };
+      mql.addEventListener('change', handler);
+      return () => mql.removeEventListener('change', handler);
+    }, []); // chart is created by the init-chart effect defined above
 
     // ── STRUCTURAL effect ──────────────────────────────────────
     // Rebuilds series + MA + crosshair on bar/style/indicator/pair/interval change.
@@ -1167,6 +1280,11 @@ export const ChartEngine = forwardRef<ChartEngineRef, ChartEngineProps>(
       chart.timeScale().fitContent();
       lastAppliedTimeRef.current = null;
       setSeriesGen((g) => g + 1);
+      // Report axis width after rebuild so --price-axis-width CSS var is current.
+      requestAnimationFrame(() => {
+        const w = chart.priceScale('right').width();
+        if (w > 0) onAxisWidthChangeRef.current?.(w);
+      });
     }, [bars, chartStyle, activeIndicators, pair, displayInterval, formatPrice, formatTime, onCrosshairMove]);
 
     // ── LIVE-UPDATE effect ──────────────────────────────────────

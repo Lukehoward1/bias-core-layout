@@ -56,7 +56,7 @@ export function ChartToolbar({
   onChartSettingsChange,
 }: ChartToolbarProps) {
   return (
-    <div className="h-11 px-3 bg-background/95 backdrop-blur-sm border-b border-border/50 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="h-11 pl-3 bg-background/95 backdrop-blur-sm border-b border-border/50 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <div className="flex items-center gap-2 h-full min-w-max lg:min-w-0 lg:w-full">
         {/* Left: Timeframe buttons + Chart Style */}
         <div className="flex items-center gap-2 shrink-0">
@@ -67,7 +67,7 @@ export function ChartToolbar({
                 variant={timeframe === tf.value ? 'default' : 'ghost'}
                 size="sm"
                 className={cn(
-                  "h-6 px-2 text-xs font-medium",
+                  "h-10 lg:h-6 px-2.5 lg:px-2 text-xs font-medium",
                   timeframe === tf.value
                     ? 'bg-primary text-primary-foreground'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted'
@@ -116,7 +116,7 @@ export function ChartToolbar({
             variant={crosshairEnabled ? 'default' : 'ghost'}
             size="sm"
             className={cn(
-              "h-6 w-6 p-0",
+              "h-10 w-10 lg:h-6 lg:w-6 p-0",
               crosshairEnabled
                 ? 'bg-primary/20 text-primary border border-primary/30'
                 : 'text-muted-foreground hover:text-foreground'
@@ -124,7 +124,7 @@ export function ChartToolbar({
             onClick={() => onCrosshairToggle(!crosshairEnabled)}
             title="Toggle crosshair"
           >
-            <Crosshair className="h-3.5 w-3.5" />
+            <Crosshair className="h-5 w-5 lg:h-3.5 lg:w-3.5" />
           </Button>
 
           {/* OHLC toggle */}
@@ -132,7 +132,7 @@ export function ChartToolbar({
             variant={ohlcEnabled ? 'default' : 'ghost'}
             size="sm"
             className={cn(
-              "h-6 px-1.5 text-xs font-medium gap-1",
+              "h-10 lg:h-6 px-2 lg:px-1.5 text-xs font-medium gap-1",
               ohlcEnabled
                 ? 'bg-primary/20 text-primary border border-primary/30'
                 : 'text-muted-foreground hover:text-foreground'
@@ -140,7 +140,7 @@ export function ChartToolbar({
             onClick={() => onOhlcToggle(!ohlcEnabled)}
             title="Show OHLC on Hover"
           >
-            <Info className="h-3 w-3" />
+            <Info className="h-4 w-4 lg:h-3 lg:w-3" />
             OHLC
           </Button>
 
@@ -149,6 +149,8 @@ export function ChartToolbar({
           {/* Chart settings gear */}
           <ChartSettingsPopover value={chartSettings} onChange={onChartSettingsChange} />
         </div>
+        {/* Trailing spacer — keeps last item clear of the vertical toolbar column boundary */}
+        <div className="shrink-0 w-10 lg:hidden" />
       </div>
     </div>
   );

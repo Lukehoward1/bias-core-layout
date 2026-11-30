@@ -163,13 +163,13 @@ export function IndicatorSelector({
           variant="ghost"
           size="sm"
           className={cn(
-            "h-7 px-2.5 text-xs font-medium gap-1.5",
+            "h-10 lg:h-7 px-3 lg:px-2.5 text-xs font-medium gap-1.5",
             activeIndicators.length > 0
               ? "bg-primary/20 text-primary border border-primary/30"
               : "text-muted-foreground hover:text-foreground hover:bg-muted"
           )}
         >
-          <Activity className="h-3.5 w-3.5" />
+          <Activity className="h-4 w-4 lg:h-3.5 lg:w-3.5" />
           Indicators
           {activeIndicators.length > 0 && (
             <span className="ml-1 bg-primary text-primary-foreground rounded-full px-1.5 py-0.5 text-[10px] leading-none">

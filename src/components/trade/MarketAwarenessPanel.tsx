@@ -135,7 +135,7 @@ export function MarketAwarenessPanel({
                   <Pencil className="h-3.5 w-3.5" />
                 </button>
                 <Sheet open={pickerOpen} onOpenChange={setPickerOpen}>
-                  <SheetContent side="bottom" className="max-h-[90vh] overflow-y-auto">
+                  <SheetContent side="bottom" className="max-h-[90vh] overflow-y-auto" zIndex={200}>
                     <SheetHeader>
                       <SheetTitle>Edit timeframes</SheetTitle>
                     </SheetHeader>

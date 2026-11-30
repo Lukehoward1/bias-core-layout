@@ -25,6 +25,7 @@ import { DynamicRiskCell } from "@/components/trade/DynamicRiskCell";
 import { InATradeButton, type EntryIntent } from "@/components/trade/InATradeButton";
 import { ChartOverlayController } from "@/components/trade/ChartOverlayController";
 import { BiasStrip } from "@/components/trade/BiasStrip";
+import { FullscreenMarketPanel } from "@/components/trade/FullscreenMarketPanel";
 import { PositionSizeSlideOver } from "@/components/trade/PositionSizeSlideOver";
 import { MobileMarketPanel } from "@/components/trade/MobileMarketPanel";
 import { getSession as getDraSession } from "@/components/risk/DynamicRiskAdvisor";
@@ -420,10 +421,10 @@ function TradeContent({ symbol }: { symbol: string }) {
   }, [tradeEntry, instrument]);
 
   return (
-    <div className="p-3 sm:p-6 space-y-4 pb-16 lg:p-0 lg:space-y-0 lg:pb-0 lg:h-full lg:overflow-hidden lg:flex lg:flex-col [@media_(orientation:landscape)_and_(max-height:500px)]:p-2 [@media_(orientation:landscape)_and_(max-height:500px)]:space-y-1 [@media_(orientation:landscape)_and_(max-height:500px)]:pb-10">
+    <div className="p-3 sm:p-6 space-y-4 pb-16 lg:p-0 lg:space-y-0 lg:pb-0 lg:h-full lg:overflow-hidden lg:flex lg:flex-col [@media_(orientation:landscape)_and_(max-height:500px)]:p-2 [@media_(orientation:landscape)_and_(max-height:500px)]:space-y-1 [@media_(orientation:landscape)_and_(max-height:500px)]:pb-9 [@media_(orientation:landscape)_and_(max-height:500px)]:h-dvh [@media_(orientation:landscape)_and_(max-height:500px)]:overflow-hidden [@media_(orientation:landscape)_and_(max-height:500px)]:flex [@media_(orientation:landscape)_and_(max-height:500px)]:flex-col">
       <AppHeader title="Trade" />
 
-      <div className="flex items-center gap-3 lg:px-4 lg:py-2 lg:shrink-0">
+      <div className="flex items-center gap-3 lg:px-4 lg:py-2 lg:shrink-0 [@media_(orientation:landscape)_and_(max-height:500px)]:shrink-0">
         <PairSelector currentSymbol={symbol} onSelect={handleSelectSymbol} />
         <PriceTicker quote={quote} bars={chartBars} instrument={instrument} session={currentSession} />
       </div>
@@ -467,25 +468,48 @@ function TradeContent({ symbol }: { symbol: string }) {
         </div>
       </div>
 
-      <div className="flex gap-4 lg:flex-1 lg:min-h-0 lg:overflow-hidden lg:px-4 lg:pb-3">
-        <div className="flex-1 min-w-0 flex flex-col lg:min-h-0">
+      <div className="flex gap-4 lg:flex-1 lg:min-h-0 lg:overflow-hidden lg:px-4 lg:pb-3 [@media_(orientation:landscape)_and_(max-height:500px)]:flex-1 [@media_(orientation:landscape)_and_(max-height:500px)]:min-h-0">
+        <div className="flex-1 min-w-0 flex flex-col lg:min-h-0 [@media_(orientation:landscape)_and_(max-height:500px)]:min-h-0">
           <ErrorBoundary key={symbol} fallbackMessage="Failed to load chart">
-            <div className="relative min-h-[60vh] lg:flex-1 lg:min-h-[320px] [@media_(orientation:landscape)_and_(max-height:500px)]:min-h-[180px]">
+            <div className="relative min-h-[60vh] lg:flex-1 lg:min-h-[320px] [@media_(orientation:landscape)_and_(max-height:500px)]:flex-1 [@media_(orientation:landscape)_and_(max-height:500px)]:min-h-0">
               {chartState.kind === "loading" && (
                 <div className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
                   Loading chart…
                 </div>
               )}
               {chartState.kind === "ok" && (
-                <>
-                  <CandlestickChart
-                    data={chartState.bars}
-                    pair={symbol.toLowerCase()}
-                    timeframe={timeframe}
-                    onTimeframeChange={setTimeframe}
-                    overlays={chartOverlays}
-                    onEventMarkerClick={handleOpenEvent}
-                  />
+                <CandlestickChart
+                  data={chartState.bars}
+                  pair={symbol.toLowerCase()}
+                  timeframe={timeframe}
+                  onTimeframeChange={setTimeframe}
+                  overlays={chartOverlays}
+                  onEventMarkerClick={handleOpenEvent}
+                  fullscreenPanel={({ panelOpen, onTogglePanel }) => (
+                    <FullscreenMarketPanel
+                      symbol={symbol}
+                      instrument={instrument}
+                      marketContext={marketContext}
+                      resolvedTimeframes={resolvedTimeframes}
+                      traderStyleLabel={styleLabel(traderStyle, isCustomTimeframes)}
+                      chartBars={chartState.bars}
+                      quote={quote}
+                      liveMid={liveMid}
+                      sentiment={asset?.sentiment ?? null}
+                      upcomingRelevantEvents={upcomingRelevantEvents}
+                      tradeEntry={tradeEntry}
+                      conditionsMet={mobileConditionsMet}
+                      currentSession={currentSession}
+                      onOpenEvent={handleOpenEvent}
+                      onOpenSlideOver={() => setSlideOverOpen(true)}
+                      onEnterTrade={setTradeEntry}
+                      onExitTrade={() => setTradeEntry(null)}
+                      displayDecimals={instrument?.displayDecimals ?? 5}
+                      panelOpen={panelOpen}
+                      onTogglePanel={onTogglePanel}
+                    />
+                  )}
+                >
                   <ChartOverlayController
                     symbol={symbol}
                     bars={chartState.bars}
@@ -495,7 +519,7 @@ function TradeContent({ symbol }: { symbol: string }) {
                     tradeEntry={tradeEntry}
                     onOverlaysChange={setChartOverlays}
                   />
-                </>
+                </CandlestickChart>
               )}
               {chartState.kind === "unavailable" && (
                 <div className="absolute inset-0 flex items-center justify-center">
@@ -569,7 +593,7 @@ function TradeContent({ symbol }: { symbol: string }) {
 
       {/* Mobile trade entry sheet */}
       <Sheet open={mobileTradeSheetOpen} onOpenChange={setMobileTradeSheetOpen}>
-        <SheetContent side="bottom" className="lg:hidden max-h-[85vh] overflow-y-auto">
+        <SheetContent side="bottom" className="lg:hidden max-h-[85vh] overflow-y-auto" zIndex={200}>
           <SheetHeader>
             <SheetTitle>Mark trade entry — {symbol}</SheetTitle>
           </SheetHeader>

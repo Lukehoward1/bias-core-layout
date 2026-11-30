@@ -283,10 +283,10 @@ export function ChartSettingsPopover({ value, onChange }: Props) {
         <Button
           variant="ghost"
           size="sm"
-          className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground"
+          className="h-10 w-10 lg:h-6 lg:w-6 p-0 text-muted-foreground hover:text-foreground"
           title="Chart settings"
         >
-          <Settings className="h-3.5 w-3.5" />
+          <Settings className="h-5 w-5 lg:h-3.5 lg:w-3.5" />
         </Button>
       </PopoverTrigger>
       <PopoverContent

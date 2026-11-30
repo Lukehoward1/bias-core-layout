@@ -26,6 +26,7 @@ import {
   Highlighter,
   Triangle,
   MoveHorizontal,
+  PanelRight,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -34,6 +35,9 @@ interface ChartVerticalToolbarProps {
   onZoomOut: () => void;
   onReset: () => void;
   onClearDrawings?: () => void;
+  showPanelButton?: boolean;
+  panelActive?: boolean;
+  onTogglePanel?: () => void;
 }
 
 type ToolId = 
@@ -118,7 +122,7 @@ function ToolGroup({ tools, activeTool, onSelectTool, groupIcon }: ToolGroupProp
         variant="ghost"
         size="sm"
         className={cn(
-          "h-7 w-7 p-0 transition-all",
+          "h-8 w-8 lg:h-7 lg:w-7 p-0 transition-all",
           activeTool === tool.id
             ? "bg-primary/20 text-primary border border-primary/30"
             : "text-muted-foreground hover:text-foreground hover:bg-muted"
@@ -138,7 +142,7 @@ function ToolGroup({ tools, activeTool, onSelectTool, groupIcon }: ToolGroupProp
           variant="ghost"
           size="sm"
           className={cn(
-            "h-7 w-7 p-0 relative transition-all",
+            "h-8 w-8 lg:h-7 lg:w-7 p-0 relative transition-all",
             isActive
               ? "bg-primary/20 text-primary border border-primary/30"
               : "text-muted-foreground hover:text-foreground hover:bg-muted"
@@ -170,11 +174,11 @@ function ToolGroup({ tools, activeTool, onSelectTool, groupIcon }: ToolGroupProp
   );
 }
 
-export function ChartVerticalToolbar({ onZoomIn, onZoomOut, onReset, onClearDrawings }: ChartVerticalToolbarProps) {
+export function ChartVerticalToolbar({ onZoomIn, onZoomOut, onReset, onClearDrawings, showPanelButton, panelActive, onTogglePanel }: ChartVerticalToolbarProps) {
   const [activeTool, setActiveTool] = useState<ToolId>('cursor');
 
   return (
-    <div className="w-full h-full flex flex-col items-center py-1.5 px-1 bg-background/95 backdrop-blur-sm border-l border-border/50 overflow-y-auto">
+    <div className="w-full h-full flex flex-col items-center py-1.5 px-0 lg:px-1 bg-background/95 backdrop-blur-sm border-l border-border/50 overflow-y-auto">
       {/* hidden until drawing tools are implemented */}
       <div className="flex flex-col gap-0.5">
         {/* Cursor / Selection */}
@@ -182,6 +186,25 @@ export function ChartVerticalToolbar({ onZoomIn, onZoomOut, onReset, onClearDraw
 
         {/* Crosshair */}
         <ToolGroup tools={crosshairTools} activeTool={activeTool} onSelectTool={setActiveTool} />
+
+        {/* Panel toggle — only in fullscreen lg+ */}
+        {showPanelButton && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className={cn(
+              "h-8 w-8 lg:h-7 lg:w-7 p-0 hidden lg:flex items-center justify-center transition-all",
+              panelActive
+                ? "bg-primary/20 text-primary border border-primary/30"
+                : "text-muted-foreground hover:text-foreground hover:bg-muted"
+            )}
+            onClick={onTogglePanel}
+            aria-label="Market panel"
+            title="Market panel"
+          >
+            <PanelRight className="h-4 w-4" />
+          </Button>
+        )}
 
         {/*
         <div className="w-5 h-px bg-border/50 mx-auto my-1" />
@@ -202,7 +225,7 @@ export function ChartVerticalToolbar({ onZoomIn, onZoomOut, onReset, onClearDraw
         <Button
           variant="ghost"
           size="sm"
-          className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
+          className="h-8 w-8 lg:h-7 lg:w-7 p-0 text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
           onClick={onZoomIn}
           title="Zoom in"
         >
@@ -211,7 +234,7 @@ export function ChartVerticalToolbar({ onZoomIn, onZoomOut, onReset, onClearDraw
         <Button
           variant="ghost"
           size="sm"
-          className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
+          className="h-8 w-8 lg:h-7 lg:w-7 p-0 text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
           onClick={onZoomOut}
           title="Zoom out"
         >
@@ -220,7 +243,7 @@ export function ChartVerticalToolbar({ onZoomIn, onZoomOut, onReset, onClearDraw
         <Button
           variant="ghost"
           size="sm"
-          className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
+          className="h-8 w-8 lg:h-7 lg:w-7 p-0 text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
           onClick={onReset}
           title="Reset view"
         >

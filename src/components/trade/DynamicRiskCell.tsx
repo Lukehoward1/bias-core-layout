@@ -33,6 +33,9 @@ export interface DynamicRiskCellProps {
   /** Current trading session (null if no session is open for the pair). */
   session: DraSessionName | null;
   onOpenSlideOver: () => void;
+  /** Called whenever the computed one-liner string changes. Lets callers surface the
+   *  string without mounting a second useJournalTrades instance. */
+  onOneLiner?: (s: string | null) => void;
 }
 
 function fmtPct(n: number) {
@@ -77,7 +80,7 @@ function findTopInsight(trades: Trade[], baseRisk: number): { label: string; rec
   return null;
 }
 
-export function DynamicRiskCell({ symbol, session, onOpenSlideOver }: DynamicRiskCellProps) {
+export function DynamicRiskCell({ symbol, session, onOpenSlideOver, onOneLiner }: DynamicRiskCellProps) {
   const [baseRisk, setBaseRisk] = useState<number>(1);
   const { trades } = useJournalTrades();
 
@@ -133,6 +136,13 @@ export function DynamicRiskCell({ symbol, session, onOpenSlideOver }: DynamicRis
     return { kind: "empty" as const };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [symbol, session, baseRisk, trades]);
+
+  // Emit one-liner string to callers who want it without an extra Supabase fetch.
+  useEffect(() => {
+    if (!onOneLiner) return;
+    const s = result.kind === 'empty' ? null : `${result.label} · ${fmtPct(result.rec.pct)}`;
+    onOneLiner(s);
+  }, [result, onOneLiner]);
 
   const isDown = result.kind !== "empty" && result.rec.direction === "down";
   const Icon = result.kind === "empty" ? Brain

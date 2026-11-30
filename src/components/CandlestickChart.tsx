@@ -8,7 +8,7 @@
 // so AssetDetail compiles untouched.
 // ─────────────────────────────────────────────────────────────
 
-import { useCallback, useEffect, useMemo, useRef, useState, useImperativeHandle, forwardRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useImperativeHandle, forwardRef, type ReactNode, type CSSProperties } from 'react';
 import { OhlcDataPoint, formatPrice, formatTime } from '@/lib/mockOhlcData';
 import { ChartToolbar } from './ChartToolbar';
 import { ChartVerticalToolbar } from './ChartVerticalToolbar';
@@ -25,6 +25,23 @@ import { MOCK_CANDLES_ENABLED } from '@/lib/mockCandleGenerator';
 import { loadSettings, saveSettings, type ChartSettings, resolveChartBackground } from '@/components/chart/ChartSettingsPopover';
 import { useTheme } from '@/hooks/use-theme';
 
+const PANEL_PREF_KEY = 'streambias.fullscreenPanel.v1';
+const DRAWER_WIDTH = 340;
+
+function readPanelPref(): boolean {
+  try {
+    const v = localStorage.getItem(PANEL_PREF_KEY);
+    if (v !== null) return v === 'true';
+  } catch { /* noop */ }
+  return false;
+}
+
+function writePanelPref(open: boolean): void {
+  try {
+    localStorage.setItem(PANEL_PREF_KEY, String(open));
+  } catch { /* noop */ }
+}
+
 interface CandlestickChartProps {
   data: OhlcDataPoint[];
   pair: string;
@@ -36,6 +53,11 @@ interface CandlestickChartProps {
   onSaveBacktest?: () => void;
   onLoadBacktest?: (id: string) => void;
   onCompareBacktests?: (ids: string[]) => void;
+  /** Rendered inside the chart wrapper — stays visible in both normal and fullscreen mode. */
+  children?: ReactNode;
+  /** Rendered inside the chart wrapper ONLY while fullscreen is active.
+   *  Called as a render prop so panel state (panelOpen, onTogglePanel) flows down. */
+  fullscreenPanel?: (props: { panelOpen: boolean; onTogglePanel: () => void }) => ReactNode;
 }
 
 export interface CandlestickChartRef {
@@ -46,7 +68,7 @@ export interface CandlestickChartRef {
 }
 
 export const CandlestickChart = forwardRef<CandlestickChartRef, CandlestickChartProps>(
-  ({ data, pair, timeframe, onTimeframeChange, overlays, onEventMarkerClick, savedBacktests, onSaveBacktest, onLoadBacktest, onCompareBacktests }, ref) => {
+  ({ data, pair, timeframe, onTimeframeChange, overlays, onEventMarkerClick, savedBacktests, onSaveBacktest, onLoadBacktest, onCompareBacktests, children, fullscreenPanel }, ref) => {
     const chartWrapperRef = useRef<HTMLDivElement>(null);
     const engineRef = useRef<ChartEngineRef>(null);
 
@@ -58,10 +80,27 @@ export const CandlestickChart = forwardRef<CandlestickChartRef, CandlestickChart
     const [activeIndicators, setActiveIndicators] = useState<string[]>([]);
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [chartSettings, setChartSettings] = useState<ChartSettings>(loadSettings);
+    const [panelOpen, setPanelOpen] = useState<boolean>(readPanelPref);
+    const [priceAxisWidth, setPriceAxisWidth] = useState(76);
+    const [isDesktop, setIsDesktop] = useState<boolean>(() => {
+      if (typeof window === 'undefined') return false;
+      return window.matchMedia('(min-width: 1024px)').matches;
+    });
 
     useEffect(() => {
       saveSettings(chartSettings);
     }, [chartSettings]);
+
+    useEffect(() => {
+      writePanelPref(panelOpen);
+    }, [panelOpen]);
+
+    useEffect(() => {
+      const mql = window.matchMedia('(min-width: 1024px)');
+      const handler = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+      mql.addEventListener('change', handler);
+      return () => mql.removeEventListener('change', handler);
+    }, []);
 
     // Live candle: pair wrapper owns the symbol; pass canonical through.
     const lastBar = data.length > 0 ? data[data.length - 1] : null;
@@ -81,14 +120,42 @@ export const CandlestickChart = forwardRef<CandlestickChartRef, CandlestickChart
     const handleZoomOut = useCallback(() => engineRef.current?.zoomOut(), []);
     const handleReset = useCallback(() => engineRef.current?.resetView(), []);
     const handleToggleFullscreen = useCallback(() => setIsFullscreen((p) => !p), []);
+    const handleTogglePanel = useCallback(() => setPanelOpen((p) => !p), []);
 
-    // ESC exits fullscreen
+    // Keep --price-axis-width CSS var current so ChartOverlayController can position itself.
+    // Threshold of 2px avoids spurious re-renders from sub-pixel LWC rounding.
+    const handleAxisWidthChange = useCallback((w: number) => {
+      setPriceAxisWidth((prev) => Math.abs(prev - w) > 2 ? w : prev);
+    }, []);
+
+    // Drawer is only real on desktop (lg+). Don't push or block ESC on mobile even
+    // if the saved preference is true — the mobile panel handles itself separately.
+    const drawerVisible = isFullscreen && panelOpen && isDesktop;
+
+    // ESC: close drawer first (if visible at lg+), then exit fullscreen.
+    // Skip if a Radix dialog/sheet is open — it handles ESC itself.
     useEffect(() => {
       const onKey = (e: KeyboardEvent) => {
-        if (e.key === 'Escape' && isFullscreen) setIsFullscreen(false);
+        if (e.key !== 'Escape' || !isFullscreen) return;
+        if (document.querySelector('[role="dialog"][data-state="open"]')) return;
+        if (drawerVisible) {
+          setPanelOpen(false);
+        } else {
+          setIsFullscreen(false);
+        }
       };
       window.addEventListener('keydown', onKey);
       return () => window.removeEventListener('keydown', onKey);
+    }, [isFullscreen, drawerVisible]);
+
+    // Lock page scroll while fullscreen so the chart is the only scroll target.
+    // Only touches body overflow while fullscreen and restores the previous value, so
+    // it never clobbers scroll locks set by dialogs/sheets (e.g. the Support panel).
+    useEffect(() => {
+      if (!isFullscreen) return;
+      const prev = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      return () => { document.body.style.overflow = prev; };
     }, [isFullscreen]);
 
     useImperativeHandle(ref, () => ({
@@ -102,8 +169,13 @@ export const CandlestickChart = forwardRef<CandlestickChartRef, CandlestickChart
       setCrosshairEnabled(enabled);
     }, []);
 
-    const TOOLBAR_WIDTH = 40;
+    // 32px on mobile (below lg) — saves ~8px of candle-plot width; 40px on lg+.
+    const TOOLBAR_WIDTH = isDesktop ? 40 : 32;
     const TOOLBAR_HEIGHT = 44;
+
+    // Right offset for chart engine + anchored overlays. Only push on lg+ where the
+    // drawer actually exists; on mobile panelPushRight stays at TOOLBAR_WIDTH.
+    const panelPushRight = drawerVisible ? TOOLBAR_WIDTH + DRAWER_WIDTH : TOOLBAR_WIDTH;
 
     const engineProps = useMemo(
       () => ({
@@ -120,15 +192,27 @@ export const CandlestickChart = forwardRef<CandlestickChartRef, CandlestickChart
         formatPrice,
         formatTime,
         chartSettings,
+        onAxisWidthChange: handleAxisWidthChange,
       }),
-      [data, liveBar, chartStyle, timeframe, pair, ohlcEnabled, crosshairEnabled, activeIndicators, overlays, onEventMarkerClick, chartSettings],
+      [data, liveBar, chartStyle, timeframe, pair, ohlcEnabled, crosshairEnabled, activeIndicators, overlays, onEventMarkerClick, chartSettings, handleAxisWidthChange],
     );
 
     return (
       <div
         ref={chartWrapperRef}
-        className={`relative w-full h-full ${isFullscreen ? 'fixed inset-0 z-[100]' : ''}`}
-        style={isFullscreen ? { background: resolveChartBackground(chartSettings, appTheme) } : undefined}
+        className={isFullscreen ? 'fixed inset-0 z-[100]' : 'relative w-full h-full'}
+        style={{
+          // CSS vars let ChartOverlayController position its toggle row accurately.
+          '--toolbar-width': `${TOOLBAR_WIDTH}px`,
+          '--price-axis-width': `${priceAxisWidth}px`,
+          ...(isFullscreen ? {
+            // 100dvh matches the visible viewport on iOS Safari (excludes browser toolbar).
+            height: '100dvh',
+            background: resolveChartBackground(chartSettings, appTheme),
+            paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+            '--fs-panel-width': drawerVisible ? `${DRAWER_WIDTH}px` : '0px',
+          } : {}),
+        } as CSSProperties}
       >
         {/* Chart Toolbar - top bar */}
         <div
@@ -168,31 +252,46 @@ export const CandlestickChart = forwardRef<CandlestickChartRef, CandlestickChart
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
+              className="h-10 w-8 lg:h-7 lg:w-7 p-0 text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
               onClick={handleToggleFullscreen}
-              title={isFullscreen ? 'Exit fullscreen (ESC)' : 'Enter fullscreen'}
+              aria-label={isFullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen chart'}
+              title={isFullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen chart'}
             >
-              {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+              {isFullscreen ? <Minimize2 className="h-5 w-5 lg:h-4 lg:w-4" /> : <Maximize2 className="h-5 w-5 lg:h-4 lg:w-4" />}
             </Button>
           </div>
           <div
-            className="absolute right-0 left-0"
-            style={{ top: TOOLBAR_HEIGHT, bottom: 0 }}
+            className={`absolute right-0 left-0 ${isFullscreen
+              ? 'bottom-14 [@media_(orientation:landscape)_and_(max-height:500px)]:bottom-9 lg:bottom-0'
+              : 'bottom-0'}`}
+            style={{ top: TOOLBAR_HEIGHT }}
           >
-            <ChartVerticalToolbar onZoomIn={handleZoomIn} onZoomOut={handleZoomOut} onReset={handleReset} />
+            <ChartVerticalToolbar
+              onZoomIn={handleZoomIn}
+              onZoomOut={handleZoomOut}
+              onReset={handleReset}
+              showPanelButton={isFullscreen && fullscreenPanel != null}
+              panelActive={drawerVisible}
+              onTogglePanel={handleTogglePanel}
+            />
           </div>
         </div>
 
-        {/* Chart engine (chart container + crosshair tooltip) */}
+        {/* Chart engine — in fullscreen, offset bottom for mobile collapsed bar and
+            animate right offset so chart resizes smoothly as drawer opens/closes. */}
         <div
-          className="absolute left-0 bottom-0"
-          style={{ top: TOOLBAR_HEIGHT, right: TOOLBAR_WIDTH }}
+          className={`absolute left-0 ${
+            isFullscreen
+              ? 'bottom-14 [@media_(orientation:landscape)_and_(max-height:500px)]:bottom-9 lg:bottom-0 transition-[right] duration-200'
+              : 'bottom-0'
+          }`}
+          style={{ top: TOOLBAR_HEIGHT, right: panelPushRight }}
         >
           <ChartEngine ref={engineRef} {...engineProps} />
         </div>
 
         {/* Data source label — inside plot area, left of price axis (axis ≈ 76px wide); hidden on mobile */}
-        <div className="absolute bottom-[44px] z-20 hidden lg:block" style={{ right: TOOLBAR_WIDTH + 76 + 8 }}>
+        <div className="absolute bottom-[44px] z-20 hidden lg:block" style={{ right: panelPushRight + 76 + 8 }}>
           {MOCK_CANDLES_ENABLED ? (
             <span className="text-[10px] font-semibold text-amber-400 bg-amber-400/10 border border-amber-400/40 px-1.5 py-0.5 rounded">
               MOCK DATA
@@ -204,14 +303,28 @@ export const CandlestickChart = forwardRef<CandlestickChartRef, CandlestickChart
           )}
         </div>
 
-        {/* Fullscreen exit hint — sits above the Live Data badge */}
+        {/* Fullscreen exit hint — desktop only; phones have a visible exit button */}
         {isFullscreen && (
-          <div className="absolute bottom-[64px] z-20" style={{ right: TOOLBAR_WIDTH + 8 }}>
+          <div className="absolute bottom-[64px] z-20 hidden lg:block" style={{ right: panelPushRight + 8 }}>
             <span className="text-[10px] text-muted-foreground/40 bg-background/40 backdrop-blur-sm px-1.5 py-0.5 rounded">
               Press ESC to exit
             </span>
           </div>
         )}
+
+        {/* Slot for overlay controls and other children. In fullscreen below lg, the
+            wrapper mirrors the chart engine's bottom offset so ChartOverlayController's
+            bottom-8 anchor resolves above the collapsed mobile bar, not behind it. */}
+        <div
+          className={isFullscreen
+            ? 'absolute inset-x-0 top-0 bottom-14 [@media_(orientation:landscape)_and_(max-height:500px)]:bottom-9 lg:bottom-0 pointer-events-none'
+            : 'absolute inset-0 pointer-events-none'}
+        >
+          {children}
+        </div>
+
+        {/* Fullscreen-only slot: status bar + market drawer + mobile bottom panel. */}
+        {isFullscreen && fullscreenPanel && fullscreenPanel({ panelOpen, onTogglePanel: handleTogglePanel })}
       </div>
     );
   },

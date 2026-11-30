@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react';
 import {
   Select,
   SelectContent,
@@ -5,7 +6,6 @@ import {
   SelectTrigger,
 } from '@/components/ui/select';
 import { CandlestickChart, LineChart, BarChart3, AreaChart } from 'lucide-react';
-import { useIsMobile } from '@/hooks/use-mobile';
 
 export type ChartStyle = 'candlestick' | 'bars' | 'line' | 'area' | 'heikin-ashi' | 'hollow';
 
@@ -14,32 +14,31 @@ interface ChartStyleSelectorProps {
   onChange: (style: ChartStyle) => void;
 }
 
-const chartStyles: { value: ChartStyle; label: string; shortLabel: string; icon: React.ReactNode }[] = [
-  { value: 'candlestick', label: 'Japanese Candlesticks', shortLabel: 'Candles',    icon: <CandlestickChart className="h-4 w-4" /> },
-  { value: 'bars',        label: 'Bars',                  shortLabel: 'Bars',       icon: <BarChart3 className="h-4 w-4" /> },
-  { value: 'line',        label: 'Line',                  shortLabel: 'Line',       icon: <LineChart className="h-4 w-4" /> },
-  { value: 'area',        label: 'Area',                  shortLabel: 'Area',       icon: <AreaChart className="h-4 w-4" /> },
-  { value: 'heikin-ashi', label: 'Heikin Ashi',           shortLabel: 'Heikin',     icon: <CandlestickChart className="h-4 w-4" /> },
-  { value: 'hollow',      label: 'Hollow Candles',        shortLabel: 'Hollow',     icon: <CandlestickChart className="h-4 w-4" /> },
+const chartStyles: { value: ChartStyle; label: string; shortLabel: string; Icon: ComponentType<{ className?: string }> }[] = [
+  { value: 'candlestick', label: 'Japanese Candlesticks', shortLabel: 'Candles',    Icon: CandlestickChart },
+  { value: 'bars',        label: 'Bars',                  shortLabel: 'Bars',       Icon: BarChart3 },
+  { value: 'line',        label: 'Line',                  shortLabel: 'Line',       Icon: LineChart },
+  { value: 'area',        label: 'Area',                  shortLabel: 'Area',       Icon: AreaChart },
+  { value: 'heikin-ashi', label: 'Heikin Ashi',           shortLabel: 'Heikin',     Icon: CandlestickChart },
+  { value: 'hollow',      label: 'Hollow Candles',        shortLabel: 'Hollow',     Icon: CandlestickChart },
 ];
 
 export function ChartStyleSelector({ value, onChange }: ChartStyleSelectorProps) {
-  const isMobile = useIsMobile();
   const currentStyle = chartStyles.find((s) => s.value === value);
-
-  const triggerLabel = currentStyle?.shortLabel;
-  const triggerWidth = isMobile ? 'w-9' : 'w-[120px]';
+  const ariaLabel = `Chart style: ${currentStyle?.shortLabel ?? ''}`;
 
   return (
     <Select value={value} onValueChange={(v) => onChange(v as ChartStyle)}>
-      <SelectTrigger className={`${triggerWidth} h-7 text-xs bg-transparent border-border/50 hover:bg-muted`}>
+      <SelectTrigger
+        className="h-10 lg:h-7 min-w-[2.5rem] lg:w-[120px] text-xs bg-transparent border border-border/50 hover:bg-muted data-[state=open]:bg-muted data-[state=open]:border-border/80"
+        title={ariaLabel}
+        aria-label={ariaLabel}
+      >
         <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
-          {currentStyle?.icon}
-          {!isMobile && (
-            <span className="whitespace-nowrap overflow-hidden text-ellipsis">
-              {triggerLabel}
-            </span>
-          )}
+          {currentStyle && <currentStyle.Icon className="h-5 w-5 lg:h-4 lg:w-4 shrink-0" />}
+          <span className="hidden lg:block whitespace-nowrap overflow-hidden text-ellipsis">
+            {currentStyle?.shortLabel}
+          </span>
         </div>
       </SelectTrigger>
       <SelectContent className="bg-card border-border">
@@ -50,7 +49,7 @@ export function ChartStyleSelector({ value, onChange }: ChartStyleSelectorProps)
             className="text-sm cursor-pointer"
           >
             <div className="flex items-center gap-2">
-              {style.icon}
+              <style.Icon className="h-4 w-4" />
               <span>{style.label}</span>
             </div>
           </SelectItem>
