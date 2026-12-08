@@ -2,7 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- maximum-scale=1 prevents iOS auto-zoom on input focus; trade-off: disables
+         pinch-zoom for accessibility. viewport-fit=cover allows safe-area-inset
+         CSS env() usage on notched iPhones. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
     <title>StreamBias - Fintech Trading Platform</title>
     <meta name="description" content="Professional trading platform with market bias analysis, risk tools, and community insights" />
     <meta name="author" content="Lovable" />

@@ -157,7 +157,7 @@ function RiskCell({ rec, baseRisk }: { rec: Recommendation | null; baseRisk: num
     <span
       className={cn(
         "font-semibold text-sm",
-        direction === "up" && "text-emerald-500",
+        direction === "up" && "text-success",
         direction === "down" && "text-destructive",
         direction === "same" && "text-muted-foreground",
       )}
@@ -355,11 +355,11 @@ export function DynamicRiskAdvisor({
           ) : topInsight.best ? (
             <div className="space-y-1.5">
               <div className="flex items-center gap-1.5">
-                <TrendingUp className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                <TrendingUp className="h-3.5 w-3.5 text-success shrink-0" />
                 <span className="text-xs text-foreground">
                   <span className="font-semibold">{topInsight.best.label}</span>
                   {" — risk up to "}
-                  <span className="text-emerald-500 font-semibold">
+                  <span className="text-success font-semibold">
                     {fmtPct(topInsight.best.rec!.pct)}
                   </span>
                 </span>
@@ -427,20 +427,22 @@ export function DynamicRiskAdvisor({
           </div>
         ) : (
           <Tabs value={advisorTab} onValueChange={setAdvisorTab}>
-            <TabsList className="h-8 gap-1 mb-4">
-              <TabsTrigger value="sessions" className="text-xs px-3 h-6" {...tap(() => setAdvisorTab("sessions"))}>
+            <TabsList className="h-10 gap-1 mb-4">
+              <TabsTrigger value="sessions" className="text-xs px-3 h-8" {...tap(() => setAdvisorTab("sessions"))}>
                 Sessions
               </TabsTrigger>
-              <TabsTrigger value="setups" className="text-xs px-3 h-6" {...tap(() => setAdvisorTab("setups"))}>
+              <TabsTrigger value="setups" className="text-xs px-3 h-8" {...tap(() => setAdvisorTab("setups"))}>
                 Setups
               </TabsTrigger>
-              <TabsTrigger value="days" className="text-xs px-3 h-6" {...tap(() => setAdvisorTab("days"))}>
+              <TabsTrigger value="days" className="text-xs px-3 h-8" {...tap(() => setAdvisorTab("days"))}>
                 Days
               </TabsTrigger>
             </TabsList>
 
             <TabsContent value="sessions" className="mt-0">
-              <SegmentTable rows={sessionRows} overall={overall} baseRisk={baseRisk} />
+              <div className="overflow-x-auto">
+                <SegmentTable rows={sessionRows} overall={overall} baseRisk={baseRisk} />
+              </div>
             </TabsContent>
 
             <TabsContent value="setups" className="mt-0">
@@ -450,12 +452,16 @@ export function DynamicRiskAdvisor({
                   breakdown here.
                 </p>
               ) : (
-                <SegmentTable rows={setupRows} overall={overall} baseRisk={baseRisk} />
+                <div className="overflow-x-auto">
+                  <SegmentTable rows={setupRows} overall={overall} baseRisk={baseRisk} />
+                </div>
               )}
             </TabsContent>
 
             <TabsContent value="days" className="mt-0">
-              <SegmentTable rows={dayRows} overall={overall} baseRisk={baseRisk} />
+              <div className="overflow-x-auto">
+                <SegmentTable rows={dayRows} overall={overall} baseRisk={baseRisk} />
+              </div>
             </TabsContent>
           </Tabs>
         )}

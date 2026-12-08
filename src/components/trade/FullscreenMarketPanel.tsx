@@ -19,7 +19,8 @@
 // ─────────────────────────────────────────────────────────────
 
 import { useCallback, useState } from 'react';
-import { TrendingUp, TrendingDown, Minus, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { TrendingUp, TrendingDown, Minus, X, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MarketAwarenessPanel } from '@/components/trade/MarketAwarenessPanel';
 import { ReadinessChecklist } from '@/components/trade/ReadinessChecklist';
@@ -27,6 +28,7 @@ import { DynamicRiskCell } from '@/components/trade/DynamicRiskCell';
 import { InATradeButton, type EntryIntent } from '@/components/trade/InATradeButton';
 import { MobileMarketPanel } from '@/components/trade/MobileMarketPanel';
 import type { MarketContext } from '@/services/contextEngine';
+import type { SessionPlan } from '@/hooks/use-session-plans';
 import type { MarketQuote } from '@/services/marketData';
 import type { TraderTimeframes, TfRole } from '@/services/traderTimeframes';
 import type { TradeInstrument } from '@/data/tradeInstruments';
@@ -55,6 +57,8 @@ export interface FullscreenMarketPanelProps {
   displayDecimals: number;
   panelOpen: boolean;
   onTogglePanel: () => void;
+  plan?: SessionPlan;
+  planIsLoading?: boolean;
 }
 
 export function FullscreenMarketPanel({
@@ -78,9 +82,13 @@ export function FullscreenMarketPanel({
   displayDecimals,
   panelOpen,
   onTogglePanel,
+  plan,
+  planIsLoading = false,
 }: FullscreenMarketPanelProps) {
+  const navigate = useNavigate();
   const [blockingRoles, setBlockingRoles] = useState<TfRole[]>([]);
   const [draOneLiner, setDraOneLiner] = useState<string | null>(null);
+  const [planExpanded, setPlanExpanded] = useState(false);
   // Stable callback so DynamicRiskCell's useEffect doesn't re-fire on every parent render.
   const handleOneLiner = useCallback((s: string | null) => setDraOneLiner(s), []);
 
@@ -200,6 +208,64 @@ export function FullscreenMarketPanel({
             onEnter={onEnterTrade}
             onExit={onExitTrade}
           />
+
+          {/* My plan — collapsible */}
+          <div className="border border-border rounded-lg overflow-hidden">
+            <button
+              type="button"
+              className="w-full flex items-center justify-between px-3 py-2.5 text-sm font-medium text-foreground hover:bg-muted/50 transition-colors"
+              onClick={() => setPlanExpanded((v) => !v)}
+            >
+              My plan
+              <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${planExpanded ? 'rotate-180' : ''}`} />
+            </button>
+            {planExpanded && (
+              <div className="px-3 pb-3 pt-1 border-t border-border space-y-2.5">
+                {planIsLoading ? (
+                  <p className="text-sm text-muted-foreground">Loading…</p>
+                ) : !(plan?.marketBias || plan?.keyLevels || plan?.tradeIdeas) ? (
+                  <div className="space-y-1.5">
+                    <p className="text-sm text-muted-foreground">No plan for today.</p>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/review?tab=planner')}
+                      className="text-xs text-primary hover:underline"
+                    >
+                      Create plan →
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    {plan?.marketBias && (
+                      <div>
+                        <p className="text-[11px] text-muted-foreground uppercase tracking-wide">Bias</p>
+                        <p className="text-sm text-foreground">{plan.marketBias}</p>
+                      </div>
+                    )}
+                    {plan?.keyLevels && (
+                      <div>
+                        <p className="text-[11px] text-muted-foreground uppercase tracking-wide">Key levels</p>
+                        <p className="text-sm text-foreground line-clamp-3">{plan.keyLevels}</p>
+                      </div>
+                    )}
+                    {plan?.tradeIdeas && (
+                      <div>
+                        <p className="text-[11px] text-muted-foreground uppercase tracking-wide">Trade ideas</p>
+                        <p className="text-sm text-foreground line-clamp-3">{plan.tradeIdeas}</p>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => navigate('/review?tab=planner')}
+                      className="text-xs text-primary hover:underline"
+                    >
+                      Edit plan →
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

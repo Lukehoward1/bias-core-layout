@@ -33,7 +33,7 @@ function AppLayoutInner() {
   }, [location.pathname, isLocked]);
 
   return (
-    <div id="app-shell" className="flex w-full h-screen overflow-hidden bg-background">
+    <div id="app-shell" className="flex w-full h-dvh overflow-hidden bg-background">
       {/* Sidebar stays in normal flow */}
       <AppSidebar />
 
@@ -41,7 +41,7 @@ function AppLayoutInner() {
       <div className="flex-1 min-w-0 flex flex-col">
         <TrialBanner />
         <DowngradeBanner />
-        <main className="flex-1 overflow-y-auto min-w-0 touch-manipulation">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden min-w-0 touch-manipulation">
           <Outlet />
         </main>
       </div>

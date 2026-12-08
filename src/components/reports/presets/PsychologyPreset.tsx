@@ -159,6 +159,7 @@ export function PsychologyPreset({
                   tooltipLabel="Mentions"
                   height="h-56 print:h-40"
                   emptyMessage="No notes yet."
+                  includeZero
                 />
               )}
             </ReportSectionCard>

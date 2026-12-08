@@ -91,7 +91,7 @@ export function TagManager() {
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => commitRename(tag.id)}
                   >
-                    <Check className="h-3.5 w-3.5 text-green-500" />
+                    <Check className="h-3.5 w-3.5 text-success" />
                   </Button>
                   <Button
                     variant="ghost"

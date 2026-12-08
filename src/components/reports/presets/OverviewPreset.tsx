@@ -169,7 +169,7 @@ export function OverviewPreset({
               </div>
             </ReportKpiCard>
             <ReportKpiCard label="Avg R:R" delta={{ text: "Reward per unit risked", tone: "neutral" }}>
-              <span className="text-2xl font-bold text-foreground">{metrics.avgRR.toFixed(2)}</span>
+              <span className="text-2xl font-bold text-foreground">{Number.isFinite(metrics.avgRR) ? metrics.avgRR.toFixed(2) : "—"}</span>
             </ReportKpiCard>
           </div>
 

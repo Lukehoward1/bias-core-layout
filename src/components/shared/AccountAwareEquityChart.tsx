@@ -23,6 +23,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
+import { format } from "date-fns";
 import {
   ACTIVE_ACCOUNT_ALL,
   useAccountCombineMode,
@@ -44,6 +45,28 @@ interface AccountAwareEquityChartProps {
   chartHeight?: string;
   /** "absolute" = real balance (LiveEquityCard style); "relative" = cumulative P&L from 0 (Journal style). */
   curveType?: "absolute" | "relative";
+  /**
+   * When provided, the curve is extended so it spans this date range:
+   * a baseline point (equity=0) is prepended if the first trade is after
+   * `from`, and the last value is extended flat to `to`.
+   * Only meaningful for relative curves.
+   */
+  dateRange?: { from: Date; to: Date };
+}
+
+function augmentCurve(curve: EquityPoint[], from: Date, to: Date): EquityPoint[] {
+  if (curve.length === 0) return curve;
+  const fromStr = format(from, "yyyy-MM-dd");
+  const toStr = format(to, "yyyy-MM-dd");
+  const result = [...curve];
+  if (result[0].date > fromStr) {
+    result.unshift({ date: fromStr, equity: 0, formattedDate: format(from, "MMM d"), tradeCount: 0 });
+  }
+  const last = result[result.length - 1];
+  if (last.date < toStr) {
+    result.push({ date: toStr, equity: last.equity, formattedDate: format(to, "MMM d"), tradeCount: last.tradeCount });
+  }
+  return result;
 }
 
 // ── Internal single-series area chart ────────────────────────────────────────
@@ -121,6 +144,7 @@ export function AccountAwareEquityChart({
   primaryAccountId,
   chartHeight = "h-56",
   curveType = "relative",
+  dateRange,
 }: AccountAwareEquityChartProps) {
   const [combineMode] = useAccountCombineMode();
   const isAllAccounts = activeAccountId === ACTIVE_ACCOUNT_ALL;
@@ -130,16 +154,19 @@ export function AccountAwareEquityChart({
   const pickCurve = (entry: AccountEntry) =>
     curveType === "absolute" ? entry.equityCurveAbsolute : entry.equityCurveRelative;
 
+  const maybeAugment = (curve: EquityPoint[]) =>
+    dateRange ? augmentCurve(curve, dateRange.from, dateRange.to) : curve;
+
   const renderSingle = (accountId: string | null) => {
     if (!accountId) return <p className="text-sm text-muted-foreground">No closed trades yet.</p>;
     const entry = perAccount.get(accountId);
-    const data = entry ? pickCurve(entry) : [];
-    if (!entry || data.length === 0) {
+    const raw = entry ? pickCurve(entry) : [];
+    if (!entry || raw.length === 0) {
       return <p className="text-sm text-muted-foreground">No closed trades yet.</p>;
     }
     return (
       <SingleChart
-        data={data}
+        data={maybeAugment(raw)}
         color="hsl(var(--primary))"
         sym={currencySymbol(entry.account.currency)}
         height={chartHeight}
@@ -169,7 +196,7 @@ export function AccountAwareEquityChart({
       >
         {nonEmpty.map(([accountId, entry], index) => {
           const color = getAccountColor(index);
-          const data = pickCurve(entry);
+          const data = maybeAugment(pickCurve(entry));
           return (
             <div key={accountId}>
               <p className="text-xs font-medium mb-1 truncate" style={{ color }} title={entry.account.name}>

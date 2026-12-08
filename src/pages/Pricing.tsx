@@ -125,7 +125,7 @@ export default function Pricing() {
             onClick={() => setBilling("monthly")}
             className={`px-5 py-1.5 rounded-full text-sm font-semibold transition-colors ${
               billing === "monthly"
-                ? "bg-background text-foreground shadow-sm"
+                ? "bg-primary/15 text-primary"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -136,7 +136,7 @@ export default function Pricing() {
             onClick={() => setBilling("annual")}
             className={`px-5 py-1.5 rounded-full text-sm font-semibold transition-colors ${
               billing === "annual"
-                ? "bg-background text-foreground shadow-sm"
+                ? "bg-primary/15 text-primary"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >

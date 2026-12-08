@@ -9,7 +9,6 @@ import { CardFeatureGate, TierBadge } from "@/components/journal/FeatureGate";
 import { getAccountColor, shortAccountName } from "@/lib/account-colors";
 import { currencySymbol } from "@/lib/currency";
 import type { LinkedAccount } from "@/hooks/use-linked-accounts";
-
 interface Trade {
   id: string;
   date: string;

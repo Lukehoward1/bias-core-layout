@@ -131,7 +131,7 @@ export function WatchlistOverviewCard({ isEditMode = false }: WatchlistOverviewC
           <div className="flex flex-col items-center justify-center py-6 text-center">
             <Star className="h-8 w-8 text-muted-foreground/50 mb-3" />
             <p className="text-sm text-muted-foreground mb-2">No assets in your watchlist</p>
-            <p className="text-xs text-muted-foreground">Add assets from the Markets page to see them here</p>
+            <p className="text-xs text-muted-foreground">Add pairs from the Trade screen to see them here</p>
           </div>
         </CardContent>
       </Card>

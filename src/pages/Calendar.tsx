@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import { AppHeader } from "@/components/AppHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,6 +31,12 @@ import {
   type CalendarDateRange,
   type CalendarSortMode,
 } from "@/services/calendarData";
+import {
+  getCachedHistoryEventById,
+  getCachedLiveEventById,
+  getLiveCalendarHistoricalEvents,
+  getLiveCalendarEvents,
+} from "@/services/calendarService";
 
 type ImpactFilter = "all" | "high" | "medium" | "low";
 type CurrencyFilter = "all" | string;
@@ -54,6 +60,7 @@ function readCalendarFilters(): SavedCalendarFilters | null {
 
 function Calendar() {
   const location = useLocation();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
@@ -148,12 +155,16 @@ function Calendar() {
     setIsModalOpen(false);
     setSelectedEvent(null);
     setHighlightedEventId(null);
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.delete("eventId");
-      return next;
-    }, { replace: true });
-  }, [setSearchParams]);
+    if ((location.state as { fromSearch?: boolean } | null)?.fromSearch) {
+      navigate(-1);
+    } else {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("eventId");
+        return next;
+      }, { replace: true });
+    }
+  }, [location.state, navigate, setSearchParams]);
 
   const getImpactVariant = (impact: CalendarEvent["impact"]) => {
     if (impact === "high") return "destructive";
@@ -231,33 +242,62 @@ function Calendar() {
     if (skip) return;
 
     const match = getCalendarEventOrNullById(eventId);
-    if (!match) return;
+    if (match) {
+      setHighlightedEventId(match.id);
+      setShowAllEvents(true);
 
-    setHighlightedEventId(match.id);
-    setShowAllEvents(true);
+      const openTimer = window.setTimeout(() => {
+        eventRefs.current.get(match.id)?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+        openEvent(match);
+      }, 100);
 
-    const openTimer = window.setTimeout(() => {
-      eventRefs.current.get(match.id)?.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
+      const clearHighlightTimer = window.setTimeout(() => {
+        setHighlightedEventId(null);
+      }, 3000);
 
-      openEvent(match);
-    }, 100);
+      // Do NOT call setSearchParams here — doing so synchronously changes
+      // searchParams, which causes React to run this effect's cleanup
+      // (clearTimeout) before the 100ms timer fires, cancelling the modal open.
+      // openEvent() manages the eventId param itself when it runs.
 
-    const clearHighlightTimer = window.setTimeout(() => {
-      setHighlightedEventId(null);
-    }, 3000);
+      return () => {
+        window.clearTimeout(openTimer);
+        window.clearTimeout(clearHighlightTimer);
+      };
+    }
 
-    // Do NOT call setSearchParams here — doing so synchronously changes
-    // searchParams, which causes React to run this effect's cleanup
-    // (clearTimeout) before the 100ms timer fires, cancelling the modal open.
-    // openEvent() manages the eventId param itself when it runs.
+    // Not in static list or live upcoming — try caches, then async fetch.
+    let cancelled = false;
+    void (async () => {
+      const cached =
+        getCachedLiveEventById(eventId) ??
+        getCachedHistoryEventById(eventId);
+      if (cached) {
+        if (!cancelled) openEvent(cached);
+        return;
+      }
+      // Last resort: await the shared cached promises (no extra requests if already in-flight).
+      const [live, history] = await Promise.all([
+        getLiveCalendarEvents(),
+        getLiveCalendarHistoricalEvents(),
+      ]);
+      const found =
+        live.find((e) => e.id === eventId) ??
+        history.find((e) => e.id === eventId) ??
+        null;
+      if (!cancelled) {
+        if (found) {
+          openEvent(found);
+        } else {
+          toast.error("Event not found");
+        }
+      }
+    })();
 
-    return () => {
-      window.clearTimeout(openTimer);
-      window.clearTimeout(clearHighlightTimer);
-    };
+    return () => { cancelled = true; };
   }, [searchParams, openEvent]);
 
   const calendarIsLoading = isCalendarLoading();

@@ -5,6 +5,7 @@
 // match the document's restrained chart style.
 
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
+import { getRelativeScale } from "@/lib/chartScale";
 
 export interface ReportBarDatum {
   label: string;
@@ -22,6 +23,8 @@ interface ReportBarChartProps {
   tooltipLabel?: string;
   height?: string;
   emptyMessage?: string;
+  /** Force 0 into the scale — use for counts/histograms where zero is the natural baseline. */
+  includeZero?: boolean;
 }
 
 export function ReportBarChart({
@@ -31,8 +34,14 @@ export function ReportBarChart({
   tooltipLabel = "Value",
   height = "h-56 print:h-40",
   emptyMessage = "No data yet.",
+  includeZero = false,
 }: ReportBarChartProps) {
   const formatValue = valueFormatter ?? ((v: number) => `${v}${unit}`);
+  const scale = getRelativeScale(data.map(d => d.value), { includeZero });
+  const allInPctRange = data.length > 0 && data.every(d => d.value >= 0 && d.value <= 100);
+  const scaleLo = allInPctRange ? Math.max(scale.lo, 0) : scale.lo;
+  const scaleHi = allInPctRange ? Math.min(scale.hi, 100) : scale.hi;
+  const scaleTicks = allInPctRange ? scale.ticks.filter(t => t >= scaleLo && t <= scaleHi) : scale.ticks;
   const hasData = data.some((d) => d.value !== 0) || data.length > 0;
 
   if (!hasData) {
@@ -60,6 +69,8 @@ export function ReportBarChart({
             axisLine={false}
             tickLine={false}
             tickFormatter={(v: number) => formatValue(v)}
+            domain={[scaleLo, scaleHi]}
+            ticks={scaleTicks}
           />
           <Tooltip
             contentStyle={{

@@ -255,7 +255,6 @@ export const CandlestickChart = forwardRef<CandlestickChartRef, CandlestickChart
               className="h-10 w-8 lg:h-7 lg:w-7 p-0 text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
               onClick={handleToggleFullscreen}
               aria-label={isFullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen chart'}
-              title={isFullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen chart'}
             >
               {isFullscreen ? <Minimize2 className="h-5 w-5 lg:h-4 lg:w-4" /> : <Maximize2 className="h-5 w-5 lg:h-4 lg:w-4" />}
             </Button>

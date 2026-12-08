@@ -132,9 +132,6 @@ export function InATradeButton({
       targetPrice,
       openedAt: Date.now(),
     };
-    // Chart overlay wiring is Stage 4. For now just log the intent.
-    // eslint-disable-next-line no-console
-    console.log("[InATradeButton] entry intent (overlay stub):", intent);
     onEnter(intent);
     setOpen(false);
     setEntryInput("");

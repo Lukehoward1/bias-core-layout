@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { TrendingUp, Calendar, Zap } from "lucide-react";
+import { getPeriodHeading } from "@/lib/period-label";
 import { PdfExportButton } from "./PdfExportButton";
 import { usePdfExport } from "@/hooks/use-pdf-export";
 import { AddToDashboardButton } from "@/components/dashboard/AddToDashboardButton";
@@ -49,6 +50,7 @@ interface ReportsOverviewProps {
    */
   primaryAccountId: string | null;
   dateRangeLabel: string;
+  dateRange: { from: Date; to: Date; label: string };
   isLocked?: boolean;
   sym?: string;
   pinStates?: {
@@ -64,7 +66,7 @@ interface ReportsOverviewProps {
   };
 }
 
-export function ReportsOverview({ trades, accounts, activeAccountId, primaryAccountId, dateRangeLabel, pinStates, isLocked = false, sym = '£' }: ReportsOverviewProps) {
+export function ReportsOverview({ trades, accounts, activeAccountId, primaryAccountId, dateRangeLabel, dateRange, pinStates, isLocked = false, sym = '£' }: ReportsOverviewProps) {
   const { exportToPdf } = usePdfExport();
 
   // ── Inline stats kept only for the PDF export call ──────────────────────────
@@ -151,14 +153,28 @@ export function ReportsOverview({ trades, accounts, activeAccountId, primaryAcco
   const fmtAvgPnl = (v: number) =>
     `${v >= 0 ? '' : '–'}${sym}${Math.abs(v).toFixed(0)}`;
 
+  // ── Equity curve subtitle ────────────────────────────────────────────────────
+  const equitySubtitle = (() => {
+    const period = getPeriodHeading(dateRange.label);
+    if (!isAllAccounts) {
+      const entry = equityPerAccount.get(resolvedActiveAccountId);
+      return `Cumulative P&L · ${entry?.account.name ?? ''} · ${period}`;
+    }
+    if (combineMode) return `Cumulative P&L · All Accounts · ${period}`;
+    const primary = primaryAccountId ? equityPerAccount.get(primaryAccountId) : null;
+    return `Cumulative P&L · ${primary?.account.name ?? 'Primary Account'} · ${period}`;
+  })();
+
   function SingleDay({
     day,
     colorClass,
+    fallback = "No data",
   }: {
     day: { date: string; pnl: number } | null;
     colorClass: string;
+    fallback?: string;
   }) {
-    if (!day) return <p className="text-sm text-muted-foreground">No data</p>;
+    if (!day) return <p className="text-sm text-muted-foreground">{fallback}</p>;
     return (
       <>
         <p className={`text-2xl font-bold ${colorClass}`}>{fmtDay(day.pnl)}</p>
@@ -209,11 +225,11 @@ export function ReportsOverview({ trades, accounts, activeAccountId, primaryAcco
   function BestDayContent() {
     if (!isAllAccounts) {
       const entry = equityPerAccount.get(resolvedActiveAccountId);
-      return <SingleDay day={entry?.stats.bestDay ?? null} colorClass="text-success" />;
+      return <SingleDay day={entry?.stats.bestDay ?? null} colorClass="text-success" fallback="No winning days" />;
     }
     if (combineMode) return <MultiDayRows isBest={true} />;
     const entry = primaryAccountId ? equityPerAccount.get(primaryAccountId) : null;
-    return <SingleDay day={entry?.stats.bestDay ?? null} colorClass="text-success" />;
+    return <SingleDay day={entry?.stats.bestDay ?? null} colorClass="text-success" fallback="No winning days" />;
   }
 
   function WorstDayContent() {
@@ -222,7 +238,8 @@ export function ReportsOverview({ trades, accounts, activeAccountId, primaryAcco
       return (
         <SingleDay
           day={day}
-          colorClass={day && day.pnl < 0 ? "text-destructive" : "text-success"}
+          colorClass="text-destructive"
+          fallback="No losing days"
         />
       );
     };
@@ -234,7 +251,7 @@ export function ReportsOverview({ trades, accounts, activeAccountId, primaryAcco
   return (
     <div id="reports-overview" className="space-y-6">
       {/* Header with export */}
-      <div className="flex items-center justify-end gap-2" data-pdf-exclude>
+      <div className="hidden sm:flex items-center justify-end gap-2" data-pdf-exclude>
         <PdfExportButton onClick={handleExportOverview} />
       </div>
 
@@ -296,7 +313,8 @@ export function ReportsOverview({ trades, accounts, activeAccountId, primaryAcco
                 primaryAccountId={primaryAccountId}
                 activeAccountId={resolvedActiveAccountId}
                 select={(s) => s.avgRR}
-                format={(v) => Number(v).toFixed(2)}
+                format={(v) => isNaN(Number(v)) ? "—" : Number(v).toFixed(2)}
+                subtitle={(v) => isNaN(Number(v)) ? "No R data" : null}
               />
             </CardContent>
           </CardFeatureGate>
@@ -540,6 +558,7 @@ export function ReportsOverview({ trades, accounts, activeAccountId, primaryAcco
               )}
             </div>
           </div>
+          <p className="text-xs text-muted-foreground mt-0.5">{equitySubtitle}</p>
         </CardHeader>
         <CardFeatureGate isLocked={isLocked} requiredPlan="standard">
           <CardContent>
@@ -549,6 +568,7 @@ export function ReportsOverview({ trades, accounts, activeAccountId, primaryAcco
               primaryAccountId={primaryAccountId}
               chartHeight="h-64"
               curveType="relative"
+              dateRange={dateRange}
             />
           </CardContent>
         </CardFeatureGate>
@@ -593,7 +613,7 @@ export function ReportsOverview({ trades, accounts, activeAccountId, primaryAcco
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Zap className="h-5 w-5 text-primary" />
-              <CardTitle>Your Strongest Edge This Month</CardTitle>
+              <CardTitle>Your Strongest Edge — {getPeriodHeading(dateRange.label)}</CardTitle>
             </div>
             <div className="flex items-center gap-1.5">
               {isLocked && <TierBadge requiredPlan="standard" />}

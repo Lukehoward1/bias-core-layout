@@ -40,8 +40,7 @@ export function ReportMasthead({
 }: ReportMastheadProps) {
   return (
     <div
-      className="rounded-t-2xl px-6 py-5 print:py-4 bg-background border-b-2"
-      style={{ borderBottomColor: "#06b6d4" }}
+      className="rounded-t-2xl px-6 py-5 print:py-4 bg-background border-b-2 border-primary"
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
         {/* Wordmark + report title + period */}

@@ -35,6 +35,8 @@ export interface AccountAwareStatProps {
   colorClass?: (value: string | number) => string;
   /** Tailwind class for the big single-figure font size. Defaults to "text-2xl font-bold". */
   sizeClass?: string;
+  /** Optional caption rendered below the value (e.g. "No R data"). Return null to suppress. */
+  subtitle?: (value: string | number) => string | null;
 }
 
 // ── Single big figure ─────────────────────────────────────────────────────────
@@ -43,12 +45,19 @@ function BigFigure({
   value,
   colorClass,
   sizeClass = "text-2xl font-bold",
+  subtitle,
 }: {
   value: string;
   colorClass?: string;
   sizeClass?: string;
+  subtitle?: string | null;
 }) {
-  return <div className={`${sizeClass} ${colorClass ?? "text-foreground"}`}>{value}</div>;
+  return (
+    <div>
+      <div className={`${sizeClass} ${colorClass ?? "text-foreground"}`}>{value}</div>
+      {subtitle && <div className="text-xs text-muted-foreground mt-0.5">{subtitle}</div>}
+    </div>
+  );
 }
 
 // ── Per-account stacked rows ──────────────────────────────────────────────────
@@ -58,11 +67,13 @@ function AccountRows({
   select,
   format,
   colorClass,
+  subtitle,
 }: {
   entries: [string, AccountEntry][];
   select: (s: AccountStats) => string | number;
   format: (v: string | number) => string;
   colorClass?: (v: string | number) => string;
+  subtitle?: (v: string | number) => string | null;
 }) {
   return (
     <div className="space-y-1.5">
@@ -71,6 +82,7 @@ function AccountRows({
         const raw = select(entry.stats);
         const display = format(raw);
         const valColor = colorClass?.(raw) ?? "text-foreground";
+        const caption = subtitle?.(raw) ?? null;
         return (
           <div
             key={accountId}
@@ -83,9 +95,10 @@ function AccountRows({
               />
               <span className="text-xs text-muted-foreground truncate" title={entry.account.name}>{shortAccountName(entry.account.name)}</span>
             </div>
-            <span className={`text-sm font-semibold ml-2 flex-shrink-0 ${valColor}`}>
-              {display}
-            </span>
+            <div className="flex flex-col items-end ml-2 flex-shrink-0">
+              <span className={`text-sm font-semibold ${valColor}`}>{display}</span>
+              {caption && <span className="text-[10px] text-muted-foreground">{caption}</span>}
+            </div>
           </div>
         );
       })}
@@ -103,6 +116,7 @@ export function AccountAwareStat({
   format,
   colorClass,
   sizeClass,
+  subtitle,
 }: AccountAwareStatProps) {
   const [combineMode] = useAccountCombineMode();
   const isAllAccounts = activeAccountId === ACTIVE_ACCOUNT_ALL;
@@ -117,6 +131,7 @@ export function AccountAwareStat({
         value={format(raw)}
         colorClass={colorClass?.(raw)}
         sizeClass={sizeClass}
+        subtitle={subtitle?.(raw) ?? null}
       />
     );
   };
@@ -136,6 +151,7 @@ export function AccountAwareStat({
         select={select}
         format={format}
         colorClass={colorClass}
+        subtitle={subtitle}
       />
     );
   }

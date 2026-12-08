@@ -9,6 +9,7 @@ interface EducationContentModalProps {
   isOpen: boolean;
   onClose: () => void;
   content: {
+    id?: string;
     title: string;
     type: 'article' | 'tip' | 'resource';
     level?: 'Beginner' | 'Intermediate' | 'Advanced';
@@ -17,6 +18,8 @@ interface EducationContentModalProps {
     tags?: string[];
     content: string;
   } | null;
+  isSaved?: boolean;
+  onToggleSave?: () => void;
 }
 
 function renderContent(text: string) {
@@ -83,7 +86,7 @@ function renderContent(text: string) {
   return <>{out}</>;
 }
 
-export function EducationContentModal({ isOpen, onClose, content }: EducationContentModalProps) {
+export function EducationContentModal({ isOpen, onClose, content, isSaved, onToggleSave }: EducationContentModalProps) {
   const swipe = useSwipeToDismiss(onClose);
 
   if (!content) return null;
@@ -100,7 +103,7 @@ export function EducationContentModal({ isOpen, onClose, content }: EducationCon
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent
-        className="max-w-5xl w-[95vw] max-h-[90vh] overflow-y-auto scrollbar-hidden p-0 gap-0"
+        className="max-w-5xl w-[95vw] max-h-[90vh] overflow-y-auto overflow-x-hidden overscroll-y-contain scrollbar-hidden p-0 gap-0"
         onPointerDown={swipe.onPointerDown}
         onPointerMove={swipe.onPointerMove}
         onPointerUp={swipe.onPointerUp}
@@ -108,7 +111,7 @@ export function EducationContentModal({ isOpen, onClose, content }: EducationCon
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         {/* Header */}
-        <div className="sticky top-0 z-10 bg-card border-b border-border px-8 py-6">
+        <div className="sticky top-0 z-10 bg-card border-b border-border px-4 py-4 sm:px-8 sm:py-6">
           <div className="flex items-start justify-between gap-4">
             <div className="flex-1">
               <div className="flex items-center gap-3 mb-3">
@@ -129,7 +132,7 @@ export function EducationContentModal({ isOpen, onClose, content }: EducationCon
                   </Badge>
                 )}
               </div>
-              <DialogTitle className="text-2xl font-bold text-foreground">
+              <DialogTitle className="text-xl sm:text-2xl font-bold text-foreground">
                 {content.title}
               </DialogTitle>
               <div className="flex items-center gap-4 mt-3 text-sm text-muted-foreground">
@@ -148,16 +151,25 @@ export function EducationContentModal({ isOpen, onClose, content }: EducationCon
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" className="gap-2">
-                <Bookmark className="h-4 w-4" />
-                Save
-              </Button>
+              {onToggleSave && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-2"
+                  aria-pressed={isSaved}
+                  aria-label={isSaved ? "Remove from saved" : "Save guide"}
+                  onClick={onToggleSave}
+                >
+                  <Bookmark className={`h-4 w-4 ${isSaved ? "fill-primary text-primary" : ""}`} />
+                  {isSaved ? "Saved" : "Save"}
+                </Button>
+              )}
               <Button variant="ghost" size="icon" onClick={onClose}>
                 <X className="h-4 w-4" />
               </Button>
             </div>
           </div>
-          
+
           {content.tags && content.tags.length > 0 && (
             <div className="flex flex-wrap gap-2 mt-4">
               {content.tags.map((tag, i) => (
@@ -170,7 +182,7 @@ export function EducationContentModal({ isOpen, onClose, content }: EducationCon
         </div>
 
         {/* Content */}
-        <div className="px-8 py-8">
+        <div className="px-4 py-5 sm:px-8 sm:py-8">
           <div className="max-w-2xl mx-auto">
             {renderContent(content.content)}
           </div>

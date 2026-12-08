@@ -27,7 +27,7 @@ const sectionLabels: Record<DashboardSection, string> = {
   reports: 'Reports & Performance',
   alerts: 'Alerts',
   calendar: 'Calendar',
-  'risk-tools': 'Risk Tools',
+  'risk-tools': 'Risk',
   markets: 'Markets & Watchlist',
 };
 
@@ -55,7 +55,7 @@ export function AddCardsModal({
         <DialogHeader>
           <DialogTitle>Pin Cards to Dashboard</DialogTitle>
           <DialogDescription>
-            Choose cards from Journal, Alerts, Calendar, Risk Tools, or Markets to pin to your Dashboard.
+            Choose cards from Journal, Alerts, Calendar, Risk, or Trade to pin to your Dashboard.
           </DialogDescription>
         </DialogHeader>
         

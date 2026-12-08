@@ -78,7 +78,7 @@ export function FeatureGate({
             variant="outline"
             className={cn(compact && "h-7 text-xs px-3")}
           >
-            <Link to="/billing">
+            <Link to="/settings">
               View Plans
             </Link>
           </Button>
@@ -145,7 +145,7 @@ export function CardFeatureGate({
 
       {/* Minimal overlay - subtle lock indicator */}
       <Link 
-        to="/billing"
+        to="/settings"
         className="absolute inset-0 flex items-center justify-center bg-background/20 rounded-lg cursor-pointer group transition-colors hover:bg-background/30"
       >
         <div className="flex flex-col items-center gap-1.5">

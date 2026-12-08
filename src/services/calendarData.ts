@@ -322,7 +322,7 @@ export function formatCalendarEventDateLabel(event: CalendarEvent): string {
 }
 
 export function getCalendarEventOrNullById(id: string): CalendarEvent | null {
-  return getCalendarEventById(id) ?? null;
+  return getCalendarEventById(id) ?? _liveEvents?.find((e) => e.id === id) ?? null;
 }
 
 export function getCalendarEventOrNullByKey(eventKey: string): CalendarEvent | null {

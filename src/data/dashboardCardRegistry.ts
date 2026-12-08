@@ -207,6 +207,16 @@ export const DASHBOARD_CARD_REGISTRY: DashboardCardDefinition[] = [
     allowedRowTypes: ["wide-narrow", "equal", "hero"],
     dashboardEligible: true,
   },
+  {
+    id: "todays-session-plan",
+    title: "Today's Plan",
+    description: "Your session plan for today — bias, key levels, and trade ideas",
+    section: "journal",
+    category: "overview",
+    defaultRowType: "equal",
+    allowedRowTypes: ["equal", "wide-narrow", "hero"],
+    dashboardEligible: true,
+  },
 
   // ============ Reports ============
   {

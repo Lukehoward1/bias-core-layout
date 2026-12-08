@@ -74,7 +74,7 @@ export function StrategyManager() {
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => commitRename(s.id)}
                   >
-                    <Check className="h-3.5 w-3.5 text-green-500" />
+                    <Check className="h-3.5 w-3.5 text-success" />
                   </Button>
                   <Button
                     variant="ghost"

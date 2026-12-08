@@ -374,7 +374,7 @@ export default function Dashboard() {
 
     const renderer = getCardRenderer(cardId);
 
-    if (renderer) return renderer({ slotType });
+    if (renderer) return renderer({ slotType, onSessionClick: (name) => openSessionModal(name as TradingSessionName) });
 
     return (
       <div className="h-full rounded-xl border border-warning/30 bg-warning/5 p-4">
@@ -473,7 +473,7 @@ export default function Dashboard() {
             if (e.target === e.currentTarget) closeAssetOverlay();
           }}
         >
-          <div className="w-full max-w-6xl max-h-[90vh] overflow-y-auto rounded-xl bg-background border border-border shadow-2xl">
+          <div className="w-full max-w-6xl max-h-[90vh] overflow-y-auto overflow-x-hidden overscroll-y-contain rounded-xl bg-background border border-border shadow-2xl">
             <ErrorBoundary fallbackMessage="Failed to load asset">
               <AssetDetailContent symbol={selectedAssetSymbol} onRequestClose={closeAssetOverlay} />
             </ErrorBoundary>
@@ -560,7 +560,7 @@ function DashboardWatchlistCard({
           <div className="flex flex-col items-center justify-center py-6 text-center">
             <Star className="h-8 w-8 text-muted-foreground/50 mb-3" />
             <p className="text-sm text-muted-foreground mb-2">No assets in your watchlist</p>
-            <p className="text-xs text-muted-foreground">Add assets from the Markets page to see them here</p>
+            <p className="text-xs text-muted-foreground">Add pairs from the Trade screen to see them here</p>
           </div>
         </CardContent>
       </Card>

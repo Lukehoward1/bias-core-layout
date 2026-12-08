@@ -143,6 +143,12 @@ Spacing System:
   body {
     overflow-x: hidden;
     max-width: 100vw;
+    overscroll-behavior-x: none;
+  }
+
+  #root {
+    min-width: 0;
+    max-width: 100%;
   }
 
   /* iOS Safari's press-and-hold text-selection gesture intercepts taps on any
@@ -225,6 +231,17 @@ Spacing System:
 
 *::-webkit-scrollbar {
   display: none; /* Chrome, Safari, Opera */
+}
+
+/* Prevent iOS Safari auto-zoom: any input/textarea with font-size < 16px
+   triggers a viewport zoom on focus. Force 16px on phones (below lg). The
+   global rule catches raw <input>/<textarea> elements (e.g. mobile search
+   overlay) that may not use the shared ui/input or ui/textarea components. */
+@media (max-width: 1023px) {
+  input,
+  textarea {
+    font-size: 16px !important;
+  }
 }
 
 /* Report printing — isolates whichever element has id="report-print-area"

@@ -107,6 +107,7 @@ export function RiskManagementPreset({
                 tooltipLabel="Trades"
                 height="h-56 print:h-40"
                 emptyMessage="No stop-loss data yet."
+                includeZero
               />
             </ReportSectionCard>
             <ReportSectionCard title="Risk Discipline Score" subtitle="Consistency of position sizing" className="col-span-1">

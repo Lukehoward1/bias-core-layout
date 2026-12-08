@@ -194,9 +194,9 @@ function JournalShowcaseMockup() {
           <div className="w-2.5 h-2.5 rounded-full" style={{ background: "hsl(142,55%,50%)" }} />
         </div>
         <div className="flex-1 bg-muted/40 rounded h-5 flex items-center px-3">
-          <span className="text-[10px] text-muted-foreground">app.streambias.com/journal</span>
+          <span className="text-[10px] text-muted-foreground">app.streambias.com/review</span>
         </div>
-        <span className="text-[9px] px-2 py-0.5 rounded-full bg-muted/60 border border-border text-muted-foreground font-medium shrink-0">
+        <span className="text-[10px] px-2 py-0.5 rounded-full bg-muted/60 border border-border text-muted-foreground font-medium shrink-0">
           Sample data
         </span>
       </div>
@@ -210,7 +210,7 @@ function JournalShowcaseMockup() {
           </div>
           <div className="grid grid-cols-7 gap-0.5 mb-1">
             {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
-              <div key={d} className="text-[9px] text-center text-muted-foreground font-medium py-0.5">{d}</div>
+              <div key={d} className="text-[10px] text-center text-muted-foreground font-medium py-0.5">{d}</div>
             ))}
           </div>
           <div className="space-y-0.5">
@@ -226,7 +226,7 @@ function JournalShowcaseMockup() {
                   if (cell.pnl == null) {
                     return (
                       <div key={ci} className="rounded bg-muted/10 border border-border/20 min-h-[28px] flex items-center justify-center">
-                        <span className="text-[8px] text-muted-foreground/40">{cell.d}</span>
+                        <span className="text-[10px] text-muted-foreground/40">{cell.d}</span>
                       </div>
                     );
                   }
@@ -238,8 +238,8 @@ function JournalShowcaseMockup() {
                         pos ? "bg-success/10 border border-success/20" : "bg-destructive/10 border border-destructive/20"
                       }`}
                     >
-                      <span className="text-[7px] text-muted-foreground leading-none">{cell.d}</span>
-                      <span className={`text-[7px] font-semibold leading-tight ${pos ? "text-success" : "text-destructive"}`}>
+                      <span className="text-[10px] text-muted-foreground leading-none">{cell.d}</span>
+                      <span className={`text-[10px] font-semibold leading-tight ${pos ? "text-success" : "text-destructive"}`}>
                         {pos ? "+" : ""}£{Math.abs(cell.pnl)}
                       </span>
                     </div>
@@ -375,7 +375,7 @@ function QuickRiskMockup() {
             Spread adjusted: <span className="text-foreground font-medium">£1,387</span>
           </p>
           <div className="w-4 h-4 rounded-full bg-muted/60 flex items-center justify-center cursor-help">
-            <span className="text-[9px] text-muted-foreground font-bold">?</span>
+            <span className="text-[10px] text-muted-foreground font-bold">?</span>
           </div>
         </div>
 
@@ -429,7 +429,7 @@ function CalendarEventMockup() {
         <div className="flex-1 bg-muted/40 rounded h-5 flex items-center px-3">
           <span className="text-[10px] text-muted-foreground">app.streambias.com/calendar</span>
         </div>
-        <span className="text-[9px] px-2 py-0.5 rounded-full bg-muted/60 border border-border text-muted-foreground font-medium shrink-0">
+        <span className="text-[10px] px-2 py-0.5 rounded-full bg-muted/60 border border-border text-muted-foreground font-medium shrink-0">
           Sample data
         </span>
       </div>
@@ -462,7 +462,7 @@ function CalendarEventMockup() {
                   : "bg-muted/40 border border-border"
               }`}
             >
-              <p className="text-[9px] text-muted-foreground uppercase tracking-wide font-medium">{label}</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wide font-medium">{label}</p>
               <p className={`text-base font-bold ${green ? "text-success" : "text-foreground"}`}>{value}</p>
             </div>
           ))}
@@ -676,7 +676,7 @@ export default function Landing() {
           </h1>
 
           <p className="text-lg text-muted-foreground max-w-2xl leading-relaxed">
-            Live market bias, real-time news, and deep journal analytics — all in one place,
+            Live market bias, near-real-time news, and deep journal analytics — all in one place,
             so you can execute every trade with a clear mind and full confidence.
           </p>
 

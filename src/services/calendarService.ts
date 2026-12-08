@@ -105,6 +105,16 @@ export function getCalendarFetchStatus(): boolean | null {
   return _lastFetchSucceeded;
 }
 
+// Synchronous lookup in the history cache — returns null if not cached yet.
+export function getCachedHistoryEventById(id: string): CalendarEvent | null {
+  return _historyCache?.data.find((e) => e.id === id) ?? null;
+}
+
+// Synchronous lookup in the upcoming-events cache — returns null if not cached.
+export function getCachedLiveEventById(id: string): CalendarEvent | null {
+  return _cache?.data.find((e) => e.id === id) ?? null;
+}
+
 // ── Mapping helpers ───────────────────────────────────────────
 
 const COUNTRY_TO_CURRENCY: Record<string, string> = {
@@ -176,7 +186,7 @@ function mapFmpEvent(raw: FmpEconomicEvent, index: number): CalendarEvent {
 
 // ── Public API ────────────────────────────────────────────────
 
-// Fetches ~12 months of past events for historical trend charts.
+// Fetches ~24 months of past events for historical trend charts.
 // Cached for 60 minutes — results are shared across all event detail modals.
 // Filters to events with actual values must be done by the caller (FMP includes
 // future events in date-ranged queries even when the range includes today).
@@ -185,10 +195,10 @@ export function getLiveCalendarHistoricalEvents(): Promise<CalendarEvent[]> {
     _logFixturesNotice();
     if (!_historyCache) {
       const nowMs = Date.now();
-      const oneYearAgo = nowMs - 365 * 24 * 60 * 60 * 1000;
+      const twoYearsAgo = nowMs - 2 * 365 * 24 * 60 * 60 * 1000;
       const past = staticCalendarEvents.filter((e) => {
         const t = new Date(e.scheduledAt).getTime();
-        return !Number.isNaN(t) && t >= oneYearAgo && t <= nowMs;
+        return !Number.isNaN(t) && t >= twoYearsAgo && t <= nowMs;
       });
       _historyCache = { data: past, expiresAt: nowMs + HISTORY_CACHE_TTL_MS };
     }
@@ -202,7 +212,7 @@ export function getLiveCalendarHistoricalEvents(): Promise<CalendarEvent[]> {
 
   const now = new Date();
   const from = new Date(now);
-  from.setFullYear(from.getFullYear() - 1);
+  from.setFullYear(from.getFullYear() - 2);
   // Include through today — actual values on today's events may be populated
   const to = new Date(now);
 

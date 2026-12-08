@@ -129,7 +129,7 @@ function computeStats(trades: Trade[]): AccountStats {
   const avgRR =
     rTrades.length > 0
       ? rTrades.reduce((s, t) => s + (t.actualR ?? 0), 0) / rTrades.length
-      : 0;
+      : NaN;
   const profitFactor =
     posSum === 0 ? "0.00" : negSum === 0 ? "∞" : (posSum / negSum).toFixed(2);
   const expectancy =
@@ -143,16 +143,18 @@ function computeStats(trades: Trade[]): AccountStats {
     return acc;
   }, {} as Record<string, number>);
   const dailyEntries = Object.entries(dailyPnl);
+  const winDays = dailyEntries.filter(([, pnl]) => pnl > 0);
+  const lossDays = dailyEntries.filter(([, pnl]) => pnl < 0);
   const bestDay =
-    dailyEntries.length > 0
-      ? dailyEntries.reduce<{ date: string; pnl: number } | null>(
+    winDays.length > 0
+      ? winDays.reduce<{ date: string; pnl: number } | null>(
           (best, [date, pnl]) => (pnl > (best?.pnl ?? -Infinity) ? { date, pnl } : best),
           null,
         )
       : null;
   const worstDay =
-    dailyEntries.length > 0
-      ? dailyEntries.reduce<{ date: string; pnl: number } | null>(
+    lossDays.length > 0
+      ? lossDays.reduce<{ date: string; pnl: number } | null>(
           (worst, [date, pnl]) => (pnl < (worst?.pnl ?? Infinity) ? { date, pnl } : worst),
           null,
         )

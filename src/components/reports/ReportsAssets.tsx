@@ -2,6 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { TrendingUp, TrendingDown, Star, Target } from "lucide-react";
+import { getPeriodHeading } from "@/lib/period-label";
 import { PdfExportButton } from "./PdfExportButton";
 import { usePdfExport } from "@/hooks/use-pdf-export";
 import { AddToDashboardButton } from "@/components/dashboard/AddToDashboardButton";
@@ -9,7 +10,6 @@ import { CardFeatureGate, TierBadge } from "@/components/journal/FeatureGate";
 import type { LinkedAccount } from "@/hooks/use-linked-accounts";
 import { getAccountColor, shortAccountName } from "@/lib/account-colors";
 import { currencySymbol } from "@/lib/currency";
-
 interface Trade {
   id: string;
   date: string;
@@ -40,6 +40,7 @@ interface PinState {
 interface ReportsAssetsProps {
   trades: Trade[];
   dateRangeLabel: string;
+  dateRange?: { from: Date; to: Date; label: string };
   isLocked?: boolean;
   sym?: string;
   tradesByAccount?: AccountTrades[];
@@ -84,6 +85,7 @@ function buildPairData(ts: Trade[]) {
 export function ReportsAssets({
   trades: tradesProp,
   dateRangeLabel,
+  dateRange,
   pinStates,
   isLocked = false,
   sym = '£',
@@ -182,7 +184,7 @@ export function ReportsAssets({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Target className="h-5 w-5 text-primary" />
-              <CardTitle>Your Most Profitable Pair This Month</CardTitle>
+              <CardTitle>Your Most Profitable Pair — {getPeriodHeading(dateRange?.label ?? "This Month")}</CardTitle>
             </div>
             {isLocked && <TierBadge requiredPlan="standard" />}
           </div>

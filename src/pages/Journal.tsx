@@ -25,6 +25,7 @@ import {
   Trash2,
   FileText,
   Upload,
+  Download,
 } from "lucide-react";
 import { useDashboardLayout } from "@/hooks/use-dashboard-layout";
 import { useTapHandler } from "@/hooks/use-tap-handler";
@@ -172,7 +173,7 @@ function StarRating({ rating, onRatingChange }: { rating: number; onRatingChange
           className="p-0.5 hover:scale-110 transition-transform"
         >
           <Star
-            className={`h-4 w-4 ${star <= rating ? "fill-yellow-400 text-yellow-400" : "text-muted-foreground/40"}`}
+            className={`h-4 w-4 ${star <= rating ? "fill-warning text-warning" : "text-muted-foreground/40"}`}
           />
         </button>
       ))}
@@ -251,7 +252,12 @@ function formatPnLCompact(pnl: number, sym: string): string {
   return `${sign}${sym}${(abs / 1_000_000).toFixed(1)}m`;
 }
 
-export default function Journal() {
+interface JournalProps {
+  embedded?: boolean;
+  view?: "journal" | "reports" | "planner";
+}
+
+export default function Journal({ embedded = false, view }: JournalProps = {}) {
   const tap = useTapHandler();
   const isMobile = useIsMobile();
   const [reportsTab, setReportsTab] = useState<string>("overview");
@@ -305,7 +311,7 @@ export default function Journal() {
     return map;
   }, [accounts]);
 
-  const { exportAllReports } = usePdfExport();
+  const { exportToPdf, exportAllReports } = usePdfExport();
 
   const { limits } = useSubscription();
   const canAccessReports = limits.journal.reports;
@@ -483,6 +489,7 @@ export default function Journal() {
   }, [viewTrades]);
 
   const filteredTrades = useMemo(() => {
+    if (dateRange.label === "All Time") return viewTrades;
     return viewTrades.filter((t) => {
       const tradeDate = parseISO(t.date);
       return isWithinInterval(tradeDate, { start: dateRange.from, end: dateRange.to });
@@ -504,7 +511,7 @@ export default function Journal() {
   // account's trades when "All Accounts" is selected. Never blended.
   const singleModeTrades = useMemo(() => {
     if (activeAccountId !== ACTIVE_ACCOUNT_ALL) return filteredTrades;
-    if (!primaryAccount) return [];
+    if (!primaryAccount) return undefined;
     return filteredTrades.filter(t => t.accountId === primaryAccount.id);
   }, [filteredTrades, activeAccountId, primaryAccount]);
 
@@ -709,6 +716,7 @@ export default function Journal() {
     try { return localStorage.getItem("journal_active_tab") ?? "journal"; } catch { return "journal"; }
   });
   useEffect(() => { localStorage.setItem("journal_active_tab", activeJournalTab); }, [activeJournalTab]);
+  const resolvedTab = embedded && view ? view : activeJournalTab;
 
   const resetReportBuilder = () => {
     ["rb_open", "rb_type", "rb_types", "rb_sections", "rb_date_preset", "rb_custom_from", "rb_custom_to", "rb_preview_visible"]
@@ -756,7 +764,7 @@ export default function Journal() {
       lines.push(["SECTION", "Overview", ""].map(escapeCsv).join(","));
       lines.push(["Total P&L", tradeSummary.totalPnl, ""].map(escapeCsv).join(","));
       lines.push(["Profit Rate (%)", tradeSummary.winRate.toFixed(2), ""].map(escapeCsv).join(","));
-      lines.push(["Avg R:R", tradeSummary.avgRR.toFixed(2), ""].map(escapeCsv).join(","));
+      lines.push(["Avg R:R", Number.isFinite(tradeSummary.avgRR) ? tradeSummary.avgRR.toFixed(2) : "—", ""].map(escapeCsv).join(","));
       lines.push(["Trade Count", tradeSummary.tradeCount, ""].map(escapeCsv).join(","));
       lines.push(
         ["Best Day", tradeSummary.bestDay ? `${tradeSummary.bestDay.date} (${tradeSummary.bestDay.pnl})` : "N/A", ""]
@@ -1112,22 +1120,24 @@ export default function Journal() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <AppHeader title="Journal" />
+    <div className={embedded ? "space-y-6" : "p-6 space-y-6"}>
+      {!embedded && <AppHeader title="Journal" />}
 
       <div className="max-w-7xl mx-auto space-y-6">
-        <Tabs value={activeJournalTab} onValueChange={setActiveJournalTab} className="w-full">
-          <TabsList className="grid w-full max-w-sm grid-cols-3">
-            <TabsTrigger value="journal" className="text-sm" {...tap(() => setActiveJournalTab("journal"))}>
-              Journal
-            </TabsTrigger>
-            <TabsTrigger value="planner" className="text-sm" {...tap(() => setActiveJournalTab("planner"))}>
-              Planner
-            </TabsTrigger>
-            <TabsTrigger value="reports" className="text-sm" {...tap(() => setActiveJournalTab("reports"))}>
-              Analytics
-            </TabsTrigger>
-          </TabsList>
+        <Tabs value={resolvedTab} onValueChange={!embedded ? setActiveJournalTab : undefined} className="w-full">
+          {!embedded && (
+            <TabsList>
+              <TabsTrigger value="journal" className="text-sm" {...tap(() => setActiveJournalTab("journal"))}>
+                Journal
+              </TabsTrigger>
+              <TabsTrigger value="planner" className="text-sm" {...tap(() => setActiveJournalTab("planner"))}>
+                Planner
+              </TabsTrigger>
+              <TabsTrigger value="reports" className="text-sm" {...tap(() => setActiveJournalTab("reports"))}>
+                Analytics
+              </TabsTrigger>
+            </TabsList>
+          )}
 
           <TabsContent value="journal" className="space-y-6 mt-5">
             <Card className={!canUseAutoJournaling ? "border-muted" : "border-primary/30 bg-primary/5"}>
@@ -1159,7 +1169,7 @@ export default function Journal() {
                   </div>
                   {!canUseAutoJournaling && (
                     <Button variant="outline" size="sm" asChild>
-                      <Link to="/billing">Upgrade</Link>
+                      <Link to="/settings">Upgrade</Link>
                     </Button>
                   )}
                 </div>
@@ -1167,64 +1177,72 @@ export default function Journal() {
             </Card>
 
             {/* Filter bar: setup + tags + account */}
-            <div className="flex items-center justify-end gap-2 flex-wrap">
-              <Select value={filterSetup} onValueChange={setFilterSetup}>
-                <SelectTrigger className="h-7 w-auto min-w-[160px] text-xs gap-1.5">
-                  <span className="text-muted-foreground">Setup:</span>
-                  <SelectValue placeholder="All setups" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">All setups</SelectItem>
-                  {availableSetups.map((name) => (
-                    <SelectItem key={name} value={name}>{name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            {/* Mobile (<lg): flex-col rows. Desktop (lg+): flex-row single line */}
+            <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:justify-end lg:gap-2">
 
-              {tags.length > 0 && (
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <button className="h-7 px-2 rounded-md border border-input bg-background text-xs flex items-center gap-1.5 hover:bg-accent transition-colors">
-                      <span className="text-muted-foreground">Tags:</span>
-                      <span>{filterTags.length === 0 ? "All" : `${filterTags.length} selected`}</span>
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-52 p-2" align="end">
-                    <div className="space-y-1">
-                      <button
-                        className="w-full text-left text-xs px-2 py-1.5 rounded hover:bg-muted transition-colors text-muted-foreground"
-                        onClick={() => setFilterTags([])}
-                      >
-                        Clear filter
+              {/* Row 1 mobile: Setup + Tags side by side */}
+              <div className="grid grid-cols-2 gap-2 lg:contents">
+                <Select value={filterSetup} onValueChange={setFilterSetup}>
+                  <SelectTrigger className="h-10 lg:h-9 w-full lg:w-auto lg:min-w-[160px] text-xs gap-1.5">
+                    <span className="text-muted-foreground">Setup:</span>
+                    <SelectValue placeholder="All setups" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">All setups</SelectItem>
+                    {availableSetups.map((name) => (
+                      <SelectItem key={name} value={name}>{name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                {tags.length > 0 ? (
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <button className="h-10 lg:h-9 w-full lg:w-auto lg:min-w-[120px] px-2.5 rounded-md border border-input bg-background text-xs flex items-center gap-1.5 hover:bg-accent transition-colors">
+                        <span className="text-muted-foreground">Tags:</span>
+                        <span>{filterTags.length === 0 ? "All" : `${filterTags.length} selected`}</span>
                       </button>
-                      {tags.map((tag) => {
-                        const active = filterTags.includes(tag.name);
-                        return (
-                          <button
-                            key={tag.id}
-                            className="w-full text-left text-xs px-2 py-1.5 rounded hover:bg-muted transition-colors flex items-center gap-2"
-                            onClick={() =>
-                              setFilterTags((prev) =>
-                                active ? prev.filter((t) => t !== tag.name) : [...prev, tag.name],
-                              )
-                            }
-                          >
-                            <span
-                              className="h-2.5 w-2.5 rounded-full shrink-0"
-                              style={{ backgroundColor: tag.color }}
-                            />
-                            <span className="flex-1 truncate">{tag.name}</span>
-                            {active && <span className="text-primary font-medium">✓</span>}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </PopoverContent>
-                </Popover>
-              )}
+                    </PopoverTrigger>
+                    <PopoverContent className="w-52 p-2" align="end">
+                      <div className="space-y-1">
+                        <button
+                          className="w-full text-left text-xs px-2 py-1.5 rounded hover:bg-muted transition-colors text-muted-foreground"
+                          onClick={() => setFilterTags([])}
+                        >
+                          Clear filter
+                        </button>
+                        {tags.map((tag) => {
+                          const active = filterTags.includes(tag.name);
+                          return (
+                            <button
+                              key={tag.id}
+                              className="w-full text-left text-xs px-2 py-1.5 rounded hover:bg-muted transition-colors flex items-center gap-2"
+                              onClick={() =>
+                                setFilterTags((prev) =>
+                                  active ? prev.filter((t) => t !== tag.name) : [...prev, tag.name],
+                                )
+                              }
+                            >
+                              <span
+                                className="h-2.5 w-2.5 rounded-full shrink-0"
+                                style={{ backgroundColor: tag.color }}
+                              />
+                              <span className="flex-1 truncate">{tag.name}</span>
+                              {active && <span className="text-primary font-medium">✓</span>}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                ) : (
+                  <div />
+                )}
+              </div>
 
+              {/* Row 2 mobile: Viewing full-width */}
               <Select value={activeAccountId} onValueChange={setActiveAccountId}>
-                <SelectTrigger className="h-7 w-auto min-w-[160px] text-xs gap-1.5">
+                <SelectTrigger className="h-10 lg:h-9 w-full lg:w-auto lg:min-w-[160px] text-xs gap-1.5">
                   <span className="text-muted-foreground">Viewing:</span>
                   <SelectValue />
                 </SelectTrigger>
@@ -1236,12 +1254,25 @@ export default function Journal() {
                 </SelectContent>
               </Select>
 
-              <CombineAccountsToggle />
-
-              <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setIsImportOpen(true)}>
-                <Upload className="h-3.5 w-3.5 mr-1.5" />
-                Import
-              </Button>
+              {/* Row 3 mobile: Combine + Import side by side (or just Import) */}
+              {accounts.length >= 2 ? (
+                <div className="grid grid-cols-2 gap-2 lg:contents">
+                  <CombineAccountsToggle />
+                  <div className="flex justify-end lg:block">
+                    <Button variant="outline" size="sm" className="h-10 lg:h-9 text-xs" onClick={() => setIsImportOpen(true)}>
+                      <Upload className="h-3.5 w-3.5 mr-1.5" />
+                      Import
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex justify-end lg:block">
+                  <Button variant="outline" size="sm" className="h-10 lg:h-9 text-xs" onClick={() => setIsImportOpen(true)}>
+                    <Upload className="h-3.5 w-3.5 mr-1.5" />
+                    Import
+                  </Button>
+                </div>
+              )}
             </div>
 
             {/* Top stats (active scope) */}
@@ -1299,7 +1330,8 @@ export default function Journal() {
                               primaryAccountId={primaryAccount?.id ?? null}
                               activeAccountId={activeAccountId}
                               select={(s) => s.avgRR}
-                              format={(v) => Number(v).toFixed(1)}
+                              format={(v) => isNaN(Number(v)) ? "—" : Number(v).toFixed(1)}
+                              subtitle={(v) => isNaN(Number(v)) ? "No R data" : null}
                               sizeClass="text-xl font-bold whitespace-nowrap"
                             />
                           ),
@@ -1406,7 +1438,8 @@ export default function Journal() {
                       primaryAccountId={primaryAccount?.id ?? null}
                       activeAccountId={activeAccountId}
                       select={(s) => s.avgRR}
-                      format={(v) => Number(v).toFixed(1)}
+                      format={(v) => isNaN(Number(v)) ? "—" : Number(v).toFixed(1)}
+                      subtitle={(v) => isNaN(Number(v)) ? "No R data" : null}
                     />
                   </CardContent>
                 </Card>
@@ -1937,7 +1970,7 @@ export default function Journal() {
                                           style={{
                                             backgroundColor: tagDef ? `${tagDef.color}22` : undefined,
                                             color: tagDef?.color,
-                                            border: `1px solid ${tagDef?.color ?? "#e2e8f0"}`,
+                                            border: `1px solid ${tagDef?.color ?? "hsl(var(--border))"}`,
                                           }}
                                         >
                                           {tagName}
@@ -2110,7 +2143,7 @@ export default function Journal() {
                           type="button"
                           size="sm"
                           variant={newTrade.type === "Long" ? "default" : "outline"}
-                          className={newTrade.type === "Long" ? "bg-green-600 hover:bg-green-700 border-green-600 text-white" : ""}
+                          className={newTrade.type === "Long" ? "bg-success hover:bg-success/90 border-success text-success-foreground" : ""}
                           onClick={() => setNewTrade({ ...newTrade, type: "Long" })}
                         >
                           Long
@@ -2119,7 +2152,7 @@ export default function Journal() {
                           type="button"
                           size="sm"
                           variant={newTrade.type === "Short" ? "default" : "outline"}
-                          className={newTrade.type === "Short" ? "bg-red-600 hover:bg-red-700 border-red-600 text-white" : ""}
+                          className={newTrade.type === "Short" ? "bg-destructive hover:bg-destructive/90 border-destructive text-destructive-foreground" : ""}
                           onClick={() => setNewTrade({ ...newTrade, type: "Short" })}
                         >
                           Short
@@ -2364,7 +2397,7 @@ export default function Journal() {
                               style={
                                 selected
                                   ? { backgroundColor: tag.color, borderColor: tag.color, color: "#fff" }
-                                  : { borderColor: "#e2e8f0" }
+                                  : { borderColor: "hsl(var(--border))" }
                               }
                             >
                               {tag.name}
@@ -2665,7 +2698,7 @@ export default function Journal() {
                                 style={
                                   selected
                                     ? { backgroundColor: tag.color, borderColor: tag.color, color: "#fff" }
-                                    : { borderColor: "#e2e8f0" }
+                                    : { borderColor: "hsl(var(--border))" }
                                 }
                               >
                                 {tag.name}
@@ -2936,53 +2969,104 @@ export default function Journal() {
             </Dialog>
 
             <Tabs value={reportsTab} onValueChange={setReportsTab} className="w-full">
-              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-4">
-                <TabsList className="grid w-full lg:w-auto grid-cols-4 lg:grid-cols-8 h-auto gap-1 p-1">
-                  <TabsTrigger value="overview" className="text-xs px-2 py-1.5" {...tap(() => setReportsTab("overview"))}>
-                    Overview
-                  </TabsTrigger>
-                  <TabsTrigger value="performance" className="text-xs px-2 py-1.5" {...tap(() => setReportsTab("performance"))}>
-                    Performance
-                  </TabsTrigger>
-                  <TabsTrigger value="sessions" className="text-xs px-2 py-1.5" {...tap(() => setReportsTab("sessions"))}>
-                    Sessions
-                  </TabsTrigger>
-                  <TabsTrigger value="assets" className="text-xs px-2 py-1.5" {...tap(() => setReportsTab("assets"))}>
-                    Assets
-                  </TabsTrigger>
-                  <TabsTrigger value="setup" className="text-xs px-2 py-1.5" {...tap(() => setReportsTab("setup"))}>
-                    Setup Quality
-                  </TabsTrigger>
-                  <TabsTrigger value="psychology" className="text-xs px-2 py-1.5" {...tap(() => setReportsTab("psychology"))}>
-                    Psychology
-                  </TabsTrigger>
-                  <TabsTrigger value="risk" className="text-xs px-2 py-1.5" {...tap(() => setReportsTab("risk"))}>
-                    Risk Mgmt
-                  </TabsTrigger>
-                  <TabsTrigger value="tradelog" className="text-xs px-2 py-1.5" {...tap(() => setReportsTab("tradelog"))}>
-                    Trade Log
-                  </TabsTrigger>
-                </TabsList>
+              <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 mb-5">
+                {/* Sub-tab switcher: auto-width items, horizontally scrollable with right-edge fade on mobile */}
+                <div className="relative shrink-0">
+                  <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <TabsList className="inline-flex gap-0.5 p-1 h-auto">
+                      <TabsTrigger value="overview" className="text-xs px-3 py-1.5 h-9" {...tap(() => setReportsTab("overview"))}>
+                        Overview
+                      </TabsTrigger>
+                      <TabsTrigger value="performance" className="text-xs px-3 py-1.5 h-9" {...tap(() => setReportsTab("performance"))}>
+                        Performance
+                      </TabsTrigger>
+                      <TabsTrigger value="sessions" className="text-xs px-3 py-1.5 h-9" {...tap(() => setReportsTab("sessions"))}>
+                        Sessions
+                      </TabsTrigger>
+                      <TabsTrigger value="assets" className="text-xs px-3 py-1.5 h-9" {...tap(() => setReportsTab("assets"))}>
+                        Assets
+                      </TabsTrigger>
+                      <TabsTrigger value="setup" className="text-xs px-3 py-1.5 h-9" {...tap(() => setReportsTab("setup"))}>
+                        Setup Quality
+                      </TabsTrigger>
+                      <TabsTrigger value="psychology" className="text-xs px-3 py-1.5 h-9" {...tap(() => setReportsTab("psychology"))}>
+                        Psychology
+                      </TabsTrigger>
+                      <TabsTrigger value="risk" className="text-xs px-3 py-1.5 h-9" {...tap(() => setReportsTab("risk"))}>
+                        Risk Mgmt
+                      </TabsTrigger>
+                      <TabsTrigger value="tradelog" className="text-xs px-3 py-1.5 h-9" {...tap(() => setReportsTab("tradelog"))}>
+                        Trade Log
+                      </TabsTrigger>
+                    </TabsList>
+                  </div>
+                  {/* Right-edge fade hint — only on mobile where tabs may be cut off */}
+                  <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-background to-transparent xl:hidden" />
+                </div>
 
-                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                  <CombineAccountsToggle />
-
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-8 gap-1.5 text-xs"
-                    onClick={() => setIsReportsDialogOpen(true)}
-                  >
-                    <FileText className="h-3.5 w-3.5" />
-                    Reports
-                  </Button>
-
-                  <ReportDateRangeFilter
-                    dateRange={dateRange}
-                    onDateRangeChange={setDateRange}
-                    firstTradeDate={firstTradeDate}
-                    lastTradeDate={lastTradeDate}
-                  />
+                {/* Control cluster: 2 rows on mobile (<sm), single row on sm+ */}
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-2">
+                  {/* Row 1 mobile: Date Range + Combine (Combine hidden when <2 accounts) */}
+                  <div className="flex items-center gap-2 sm:contents">
+                    <ReportDateRangeFilter
+                      dateRange={dateRange}
+                      onDateRangeChange={setDateRange}
+                      firstTradeDate={firstTradeDate}
+                      lastTradeDate={lastTradeDate}
+                    />
+                    {accounts.length >= 2 && <CombineAccountsToggle />}
+                  </div>
+                  {/* Row 2 mobile: Reports + PDF (PDF mobile-only; sm+ PDF lives inside tab content) */}
+                  <div className="flex items-center justify-end gap-1.5 sm:contents">
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-9 w-9 p-0 sm:w-auto sm:px-3 sm:gap-1.5 sm:text-xs"
+                            aria-label="Reports"
+                            onClick={() => setIsReportsDialogOpen(true)}
+                          >
+                            <FileText className="h-3.5 w-3.5" />
+                            <span className="hidden sm:inline">Reports</span>
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent side="bottom" className="sm:hidden">Reports</TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                    {reportsTab === "overview" && (
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-9 w-9 p-0 sm:hidden"
+                              aria-label="Export PDF"
+                              onClick={() => exportToPdf('reports-overview', {
+                                filename: `StreamBias-Overview-${new Date().toISOString().split('T')[0]}`,
+                                title: 'Overview Report',
+                                dateRange: dateRangeLabel,
+                                userName: 'John Trader',
+                                trades: {
+                                  totalPnl: tradeSummary.totalPnl,
+                                  winRate: tradeSummary.winRate,
+                                  avgRR: tradeSummary.avgRR,
+                                  tradeCount: tradeSummary.tradeCount,
+                                  bestDay: tradeSummary.bestDay,
+                                  worstDay: tradeSummary.worstDay,
+                                },
+                              })}
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent side="bottom">Export PDF</TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -2993,6 +3077,7 @@ export default function Journal() {
                   activeAccountId={activeAccountId}
                   primaryAccountId={primaryAccount?.id ?? null}
                   dateRangeLabel={dateRangeLabel}
+                  dateRange={dateRange}
                   pinStates={overviewPinStates}
                   isLocked={!canAccessReports}
                   sym={sym}
@@ -3030,6 +3115,7 @@ export default function Journal() {
                 <ReportsAssets
                   trades={filteredTrades}
                   dateRangeLabel={dateRangeLabel}
+                  dateRange={dateRange}
                   pinStates={assetsPinStates}
                   isLocked={!canAccessReports}
                   sym={sym}

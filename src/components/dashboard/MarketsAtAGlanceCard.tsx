@@ -82,7 +82,7 @@ export function MarketsAtAGlanceCard({ isEditMode = false }: MarketsAtAGlanceCar
                 size="sm"
                 className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
                 onClick={() => setAddOpen((o) => !o)}
-                title="Add pair"
+                title="Add instrument"
               >
                 <Plus className="h-4 w-4" />
               </Button>
@@ -90,7 +90,7 @@ export function MarketsAtAGlanceCard({ isEditMode = false }: MarketsAtAGlanceCar
                 <div className="absolute right-0 top-8 w-56 z-50 bg-popover border border-border rounded-lg shadow-lg p-2">
                   <Input
                     autoFocus
-                    placeholder="Search pair…"
+                    placeholder="Search instruments…"
                     value={addQuery}
                     onChange={(e) => setAddQuery(e.target.value)}
                     className="h-7 text-xs mb-1.5"
@@ -98,7 +98,7 @@ export function MarketsAtAGlanceCard({ isEditMode = false }: MarketsAtAGlanceCar
                   <div className="max-h-44 overflow-y-auto">
                     {availableToAdd.length === 0 ? (
                       <div className="text-xs text-muted-foreground px-2 py-1.5">
-                        {watchlist.length >= 5 ? "Max 5 pairs shown" : "No results"}
+                        {watchlist.length >= 5 ? "Max 5 shown" : "No results"}
                       </div>
                     ) : (
                       availableToAdd.map((inst) => (

@@ -38,11 +38,11 @@ const TOPICS = [
 const FAQS = [
   {
     q: 'How do I cancel my subscription?',
-    a: 'Go to Settings → Subscription and click "Cancel subscription". Your access continues until the end of your current billing period — nothing is charged after that.',
+    a: 'Go to Settings → Billing and click "Cancel Subscription". Your access continues until the end of your current billing period — nothing is charged after that.',
   },
   {
     q: 'What happens when my trial ends?',
-    a: 'Your trial converts automatically to a paid plan. You can cancel any time before the trial ends from Settings → Subscription with no charge.',
+    a: 'Your trial converts automatically to a paid plan. You can cancel any time before the trial ends from Settings → Billing with no charge.',
   },
   {
     q: 'What does the bias score mean?',
@@ -50,7 +50,7 @@ const FAQS = [
   },
   {
     q: 'Is the market data live or delayed?',
-    a: 'Price data is real-time for major FX and index pairs. Some less-liquid instruments may carry a short delay. Economic calendar events are sourced from a third-party feed.',
+    a: 'Price data is near-real-time for major FX and index pairs. Some less-liquid instruments may carry a short delay. Economic calendar events are sourced from a third-party feed.',
   },
   {
     q: 'How are conditions counted in the checklist?',
@@ -58,7 +58,7 @@ const FAQS = [
   },
   {
     q: 'How do I change which timeframes are shown?',
-    a: 'Open Settings → Preferences → Timeframes. You can enable or disable any timeframe and reorder them to match your trading style.',
+    a: 'Open Settings → Trading Timeframes. Select your trader style (Scalper, Intraday, or Swing) to apply a preset, or fine-tune individual timeframes from there.',
   },
   {
     q: 'How do I contact billing support?',
@@ -66,7 +66,7 @@ const FAQS = [
   },
   {
     q: "Why isn't my broker account syncing?",
-    a: 'Go to Settings → Accounts and check that your connection is active. If it shows an error, try disconnecting and reconnecting. Broker sync is only available on paid plans after the trial converts.',
+    a: 'Go to Settings → Connected Accounts and check that your connection is active. If it shows an error, try disconnecting and reconnecting. Broker sync is available on all active plans, including during your trial.',
   },
 ];
 
@@ -166,7 +166,7 @@ export function SupportPanel({ open, onClose }: SupportPanelProps) {
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
           {formState === 'success' ? (
             <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
-              <CheckCircle2 className="h-10 w-10 text-green-500" />
+              <CheckCircle2 className="h-10 w-10 text-success" />
               <p className="text-sm font-medium text-foreground">We've got your message</p>
               <p className="text-sm text-muted-foreground">
                 We'll reply to your account email.

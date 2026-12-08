@@ -56,7 +56,7 @@ export function ChartToolbar({
   onChartSettingsChange,
 }: ChartToolbarProps) {
   return (
-    <div className="h-11 pl-3 bg-background/95 backdrop-blur-sm border-b border-border/50 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="h-11 pl-3 pr-8 lg:pr-0 bg-background/95 backdrop-blur-sm border-b border-border/50 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <div className="flex items-center gap-2 h-full min-w-max lg:min-w-0 lg:w-full">
         {/* Left: Timeframe buttons + Chart Style */}
         <div className="flex items-center gap-2 shrink-0">
@@ -149,8 +149,6 @@ export function ChartToolbar({
           {/* Chart settings gear */}
           <ChartSettingsPopover value={chartSettings} onChange={onChartSettingsChange} />
         </div>
-        {/* Trailing spacer — keeps last item clear of the vertical toolbar column boundary */}
-        <div className="shrink-0 w-10 lg:hidden" />
       </div>
     </div>
   );

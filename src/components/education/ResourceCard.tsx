@@ -90,7 +90,9 @@ export function ResourceCard({
               e.stopPropagation();
               onBookmark?.();
             }}
-            className="p-1.5 rounded-md hover:bg-muted transition-colors flex-shrink-0"
+            aria-pressed={isBookmarked}
+            aria-label={isBookmarked ? "Remove from saved" : "Save guide"}
+            className="p-1.5 rounded-md hover:bg-muted transition-colors flex-shrink-0 focus:outline-none"
           >
             <Bookmark className={`h-4 w-4 ${isBookmarked ? 'fill-primary text-primary' : 'text-muted-foreground'}`} />
           </button>

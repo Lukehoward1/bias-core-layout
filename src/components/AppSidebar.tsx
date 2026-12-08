@@ -186,7 +186,7 @@ export function AppSidebar() {
 
       <div
         className={[
-          "flex-1 flex flex-col overflow-y-auto px-3 py-2",
+          "flex-1 min-h-0 flex flex-col overflow-y-auto px-3 py-2",
           collapsed && !isMobile ? "space-y-4" : "space-y-5",
         ].join(" ")}
       >
@@ -195,7 +195,7 @@ export function AppSidebar() {
         <NavSection title="ACCOUNT" items={accountItems} />
       </div>
 
-      <div className="flex-shrink-0 px-3 py-3 space-y-2">
+      <div className="flex-shrink-0 px-3 py-3 space-y-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <WithCollapsedTooltip label="Theme">
           <button
             type="button"
@@ -271,7 +271,7 @@ export function AppSidebar() {
 
         <aside
           className={`
-            fixed left-0 top-0 z-50 h-screen w-72
+            fixed inset-y-0 left-0 z-50 h-dvh w-72
             bg-sidebar flex flex-col
             transform transition-transform duration-300 ease-in-out
             ${mobileOpen ? "translate-x-0" : "-translate-x-full pointer-events-none"}
@@ -287,7 +287,7 @@ export function AppSidebar() {
     <aside
       className={`
         ${collapsed ? "w-16" : "w-60"}
-        bg-sidebar flex flex-col h-screen
+        bg-sidebar flex flex-col h-dvh
         flex-shrink-0
         transition-all duration-300
       `}

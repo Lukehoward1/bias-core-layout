@@ -15,6 +15,7 @@ import {
   Brain,
   BarChart3,
   PieChart,
+  BookOpen,
 } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 
@@ -29,6 +30,7 @@ import { useAlertsContext } from "@/contexts/AlertsContext";
 import { getAllCalendarEvents, getEventDateTime } from "@/services/calendarData";
 
 import { useWatchlist, useAssets } from "@/hooks/use-watchlist";
+import { useSessionPlan } from "@/hooks/use-session-plans";
 import { useMarketQuotes } from "@/hooks/use-market-quotes";
 import { useMarketData } from "@/context/MarketDataProvider";
 import { useTraderStyle } from "@/context/TraderStyleProvider";
@@ -42,6 +44,7 @@ import { getAccountColor, shortAccountName } from "@/lib/account-colors";
 
 export interface CardRenderContext {
   slotType: "wide" | "narrow" | "equal" | "hero" | "kpi" | "wide-narrow" | "three-equal" | "four-equal";
+  onSessionClick?: (name: string) => void;
 }
 
 type WatchlistSlotType = "wide" | "narrow" | "equal" | "hero" | "kpi";
@@ -469,7 +472,7 @@ function AlertsSummaryDashboardCard() {
   );
 }
 
-function SessionTimersDashboardCard() {
+function SessionTimersDashboardCard({ onSessionClick }: { onSessionClick?: (name: string) => void }) {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -497,7 +500,11 @@ function SessionTimersDashboardCard() {
           {dynamicSessions.map((session) => (
             <div
               key={session.name}
-              className="relative p-2 rounded-lg bg-muted/50 border border-border overflow-hidden"
+              role={onSessionClick ? "button" : undefined}
+              tabIndex={onSessionClick ? 0 : undefined}
+              onClick={onSessionClick ? () => onSessionClick(session.name) : undefined}
+              onKeyDown={onSessionClick ? (e) => { if (e.key === "Enter" || e.key === " ") onSessionClick(session.name); } : undefined}
+              className={`relative p-2 rounded-lg bg-muted/50 border border-border overflow-hidden${onSessionClick ? " cursor-pointer hover:bg-muted/80 transition-colors" : ""}`}
             >
               <div className="absolute left-0 top-0 bottom-0 w-[3px]" style={{ backgroundColor: session.accent }} />
               <div className="flex items-center justify-between pl-2">
@@ -894,7 +901,7 @@ function ReportsKpiLiveCard({ metric }: { metric: "pnl" | "rr" | "winrate" | "ex
     rr: {
       title: "Avg R:R",
       select: (s) => s.avgRR,
-      format: (v) => Number(v).toFixed(2),
+      format: (v) => Number.isFinite(Number(v)) ? Number(v).toFixed(2) : "—",
       colorClass: () => "text-foreground",
     },
     winrate: {
@@ -1061,6 +1068,72 @@ function LiveEquityCard({ slotType }: { slotType: string }) {
   );
 }
 
+function TodaysPlanDashboardCard() {
+  const navigate = useNavigate();
+  const today = useMemo(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }, []);
+  const { plan, isLoading } = useSessionPlan(today);
+  const hasPlan = !isLoading && (plan.marketBias || plan.keyLevels || plan.tradeIdeas);
+  const isAfterSession = new Date().getHours() >= 16;
+
+  return (
+    <Card
+      className="h-full cursor-pointer hover:bg-muted/30 transition-colors"
+      onClick={() => navigate("/review?tab=planner")}
+    >
+      <CardHeader className="pb-2">
+        <div className="flex items-center gap-2">
+          <BookOpen className="h-4 w-4 text-primary" />
+          <CardTitle className="text-sm font-medium">Today's Plan</CardTitle>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : !hasPlan ? (
+          <div className="flex flex-col gap-3">
+            <p className="text-sm text-muted-foreground">No plan for today.</p>
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-fit text-xs"
+              onClick={(e) => { e.stopPropagation(); navigate("/review?tab=planner"); }}
+            >
+              Plan today
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {plan.marketBias && (
+              <div>
+                <p className="text-[11px] text-muted-foreground uppercase tracking-wide">Bias</p>
+                <p className="text-sm text-foreground line-clamp-1">{plan.marketBias}</p>
+              </div>
+            )}
+            {plan.keyLevels && (
+              <div>
+                <p className="text-[11px] text-muted-foreground uppercase tracking-wide">Key levels</p>
+                <p className="text-sm text-foreground line-clamp-2">{plan.keyLevels}</p>
+              </div>
+            )}
+            {plan.tradeIdeas && (
+              <div>
+                <p className="text-[11px] text-muted-foreground uppercase tracking-wide">Trade ideas</p>
+                <p className="text-sm text-foreground line-clamp-2">{plan.tradeIdeas}</p>
+              </div>
+            )}
+            {isAfterSession && plan.planFollowed === null && (
+              <p className="text-xs text-muted-foreground italic mt-1">Did you follow your plan today?</p>
+            )}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 /* =======================
    CARD RENDERERS
 ======================= */
@@ -1075,7 +1148,7 @@ export const CARD_RENDERERS: Record<string, (ctx: CardRenderContext) => React.Re
   "markets-at-a-glance": () => <MarketsAtAGlanceCard />,
   "alerts-summary": () => <AlertsSummaryDashboardCard />,
   "top-news": () => <TopNewsDashboardCard />,
-  "session-timers": () => <SessionTimersDashboardCard />,
+  "session-timers": (ctx) => <SessionTimersDashboardCard onSessionClick={ctx.onSessionClick} />,
   "upcoming-events": () => <UpcomingEventsDashboardCard />,
   "calendar-events": () => <CalendarEventsDashboardCard />,
 
@@ -1255,6 +1328,8 @@ export const CARD_RENDERERS: Record<string, (ctx: CardRenderContext) => React.Re
       </CardContent>
     </Card>
   ),
+
+  "todays-session-plan": () => <TodaysPlanDashboardCard />,
 
   "reports-overview-edge": () => (
     <Card className="h-full">

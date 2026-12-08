@@ -665,35 +665,59 @@ export default function Alerts() {
       <div className="max-w-7xl mx-auto space-y-6">
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <div className="mb-4">
-            <TabsList className="h-auto flex-wrap justify-start">
-              <TabsTrigger value="overview" className="text-sm gap-2" {...tap(() => setActiveTab("overview"))}>
-                <Bell className="h-4 w-4" />
-                Overview
+            <TabsList className="h-auto flex w-full sm:inline-flex sm:w-auto">
+              <TabsTrigger
+                value="overview"
+                className="group flex-1 sm:flex-none gap-1.5 h-10 sm:gap-2 sm:px-3"
+                aria-label="Overview"
+                title="Overview"
+                {...tap(() => setActiveTab("overview"))}
+              >
+                <Bell className="h-4 w-4 shrink-0" />
+                <span className="hidden sm:inline group-data-[state=active]:inline text-sm truncate">Overview</span>
               </TabsTrigger>
 
-              <TabsTrigger value="price-alerts" className="text-sm gap-2" {...tap(() => setActiveTab("price-alerts"))}>
-                <Target className="h-4 w-4" />
-                Price Alerts
+              <TabsTrigger
+                value="price-alerts"
+                className="group flex-1 sm:flex-none gap-1.5 h-10 sm:gap-2 sm:px-3"
+                aria-label="Price Alerts"
+                title="Price Alerts"
+                {...tap(() => setActiveTab("price-alerts"))}
+              >
+                <Target className="h-4 w-4 shrink-0" />
+                <span className="hidden sm:inline group-data-[state=active]:inline text-sm truncate">Price Alerts</span>
                 {activePriceAlertsCount > 0 && (
-                  <Badge variant="secondary" className="text-[10px] h-5 px-1.5 ml-1">
+                  <Badge variant="secondary" className="text-[10px] h-5 px-1.5">
                     {activePriceAlertsCount}
                   </Badge>
                 )}
               </TabsTrigger>
 
-              <TabsTrigger value="inbox" className="text-sm gap-2" {...tap(() => setActiveTab("inbox"))}>
-                <Inbox className="h-4 w-4" />
-                Inbox
+              <TabsTrigger
+                value="inbox"
+                className="group flex-1 sm:flex-none gap-1.5 h-10 sm:gap-2 sm:px-3"
+                aria-label="Inbox"
+                title="Inbox"
+                {...tap(() => setActiveTab("inbox"))}
+              >
+                <Inbox className="h-4 w-4 shrink-0" />
+                <span className="hidden sm:inline group-data-[state=active]:inline text-sm truncate">Inbox</span>
                 {unreadCount > 0 && (
-                  <Badge variant="destructive" className="text-[10px] h-5 px-1.5 ml-1">
+                  <Badge variant="destructive" className="text-[10px] h-5 px-1.5">
                     {unreadCount}
                   </Badge>
                 )}
               </TabsTrigger>
 
-              <TabsTrigger value="preferences" className="text-sm gap-2" {...tap(() => setActiveTab("preferences"))}>
-                <Settings className="h-4 w-4" />
-                Preferences
+              <TabsTrigger
+                value="preferences"
+                className="group flex-1 sm:flex-none gap-1.5 h-10 sm:gap-2 sm:px-3"
+                aria-label="Preferences"
+                title="Preferences"
+                {...tap(() => setActiveTab("preferences"))}
+              >
+                <Settings className="h-4 w-4 shrink-0" />
+                <span className="hidden sm:inline group-data-[state=active]:inline text-sm truncate">Preferences</span>
               </TabsTrigger>
             </TabsList>
           </div>

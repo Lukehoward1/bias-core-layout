@@ -303,7 +303,7 @@ const createSummaryStrip = (trades?: ExportOptions['trades']) => {
       </div>
       <div class="pdf-kpi-card">
         <div class="pdf-kpi-label">Avg R:R</div>
-        <div class="pdf-kpi-value">${trades.avgRR.toFixed(2)}</div>
+        <div class="pdf-kpi-value">${Number.isFinite(trades.avgRR) ? trades.avgRR.toFixed(2) : '—'}</div>
       </div>
       <div class="pdf-kpi-card">
         <div class="pdf-kpi-label">Trades</div>

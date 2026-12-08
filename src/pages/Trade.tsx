@@ -29,7 +29,11 @@ import { FullscreenMarketPanel } from "@/components/trade/FullscreenMarketPanel"
 import { PositionSizeSlideOver } from "@/components/trade/PositionSizeSlideOver";
 import { MobileMarketPanel } from "@/components/trade/MobileMarketPanel";
 import { getSession as getDraSession } from "@/components/risk/DynamicRiskAdvisor";
+import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { BookOpen } from "lucide-react";
+import { useSessionPlan, type SessionPlan } from "@/hooks/use-session-plans";
 
 import { useAssets } from "@/hooks/use-watchlist";
 import { useMarketQuote } from "@/hooks/use-market-quotes";
@@ -170,10 +174,11 @@ type ChartState =
   | { kind: "loading" }
   | { kind: "ok"; bars: OhlcDataPoint[] }
   | { kind: "unavailable" }
-  | { kind: "not-on-plan" };
+  | { kind: "not-on-plan" }
+  | { kind: "failed" };
 
-// Auto-retry schedule for transient rate-limit failures (8 s, 20 s, 45 s).
-const RETRY_DELAYS_MS = [8_000, 20_000, 45_000];
+// Auto-retry schedule for transient rate-limit failures (1.5 s, 4 s — 2 attempts max).
+const RETRY_DELAYS_MS = [1_500, 4_000];
 
 function debugContext(msg: string): void {
   try {
@@ -189,6 +194,56 @@ function isContextInsufficient(ctx: MarketContext): boolean {
   // All-zero confidence across all roles means every candle fetch returned empty —
   // the typical signal for a Twelve Data rate-limit hit.
   return Object.values(ctx.perRole).every((r) => r.confidence === 0);
+}
+
+function PlanContent({
+  plan,
+  isLoading,
+  onNavigate,
+}: {
+  plan: SessionPlan;
+  isLoading: boolean;
+  onNavigate: () => void;
+}) {
+  const hasPlan = !isLoading && (plan.marketBias || plan.keyLevels || plan.tradeIdeas);
+  return (
+    <div className="space-y-3">
+      {isLoading ? (
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : !hasPlan ? (
+        <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">No plan for today.</p>
+          <button type="button" onClick={onNavigate} className="text-xs text-primary hover:underline">
+            Create plan →
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {plan.marketBias && (
+            <div>
+              <p className="text-[11px] text-muted-foreground uppercase tracking-wide">Bias</p>
+              <p className="text-sm text-foreground">{plan.marketBias}</p>
+            </div>
+          )}
+          {plan.keyLevels && (
+            <div>
+              <p className="text-[11px] text-muted-foreground uppercase tracking-wide">Key levels</p>
+              <p className="text-sm text-foreground line-clamp-3">{plan.keyLevels}</p>
+            </div>
+          )}
+          {plan.tradeIdeas && (
+            <div>
+              <p className="text-[11px] text-muted-foreground uppercase tracking-wide">Trade ideas</p>
+              <p className="text-sm text-foreground line-clamp-3">{plan.tradeIdeas}</p>
+            </div>
+          )}
+          <button type="button" onClick={onNavigate} className="text-xs text-primary hover:underline mt-1 block">
+            Edit plan →
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function Trade() {
@@ -217,6 +272,7 @@ function TradeContent({ symbol }: { symbol: string }) {
 
   const [timeframe, setTimeframe] = useState<string>("h1");
   const [chartState, setChartState] = useState<ChartState>({ kind: "loading" });
+  const [chartRetryKey, setChartRetryKey] = useState(0);
   const [marketContext, setMarketContext] = useState<MarketContext | null>(null);
   const [liveNewsEvents, setLiveNewsEvents] = useState<CalendarEvent[]>([]);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
@@ -226,6 +282,13 @@ function TradeContent({ symbol }: { symbol: string }) {
   const [slideOverOpen, setSlideOverOpen] = useState(false);
   const [chartOverlays, setChartOverlays] = useState<OverlayDescriptor[]>([]);
   const [mobileTradeSheetOpen, setMobileTradeSheetOpen] = useState(false);
+  const [planSheetOpen, setPlanSheetOpen] = useState(false);
+
+  const today = useMemo(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }, []);
+  const { plan, isLoading: planIsLoading } = useSessionPlan(today);
 
   // Current session (by wall-clock hour) — reuses DynamicRiskAdvisor's getSession
   // so the "context" matching is consistent with how journalled trades were
@@ -282,7 +345,7 @@ function TradeContent({ symbol }: { symbol: string }) {
           if (attempt < RETRY_DELAYS_MS.length) {
             setTimeout(() => { if (!cancelled) run(); }, RETRY_DELAYS_MS[attempt++]);
           } else {
-            setChartState({ kind: "unavailable" });
+            setChartState({ kind: "failed" });
           }
         })
         .catch(() => {
@@ -290,14 +353,14 @@ function TradeContent({ symbol }: { symbol: string }) {
           if (attempt < RETRY_DELAYS_MS.length) {
             setTimeout(() => { if (!cancelled) run(); }, RETRY_DELAYS_MS[attempt++]);
           } else {
-            setChartState({ kind: "unavailable" });
+            setChartState({ kind: "failed" });
           }
         });
     };
     run();
 
     return () => { cancelled = true; };
-  }, [symbol, timeframe]);
+  }, [symbol, timeframe, chartRetryKey]);
 
   // Relevant upcoming calendar events
   const allEvents = useMemo(() => {
@@ -427,6 +490,43 @@ function TradeContent({ symbol }: { symbol: string }) {
       <div className="flex items-center gap-3 lg:px-4 lg:py-2 lg:shrink-0 [@media_(orientation:landscape)_and_(max-height:500px)]:shrink-0">
         <PairSelector currentSymbol={symbol} onSelect={handleSelectSymbol} />
         <PriceTicker quote={quote} bars={chartBars} instrument={instrument} session={currentSession} />
+        {/* Phone "My plan" chip — symbol row, right end; opens bottom sheet */}
+        <button
+          type="button"
+          onClick={() => setPlanSheetOpen(true)}
+          className="lg:hidden ml-auto shrink-0 flex items-center gap-1.5 rounded-full bg-primary/10 text-primary border border-primary/30 px-3 py-1 text-xs hover:bg-primary/20 active:bg-primary/20 transition-colors"
+        >
+          <BookOpen className="h-3 w-3" />
+          My plan
+          {!planIsLoading && (plan.marketBias || plan.keyLevels || plan.tradeIdeas) && (
+            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+          )}
+        </button>
+        {/* Desktop-only "My plan" chip — right end of symbol row */}
+        <div className="hidden lg:flex ml-auto shrink-0">
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className="flex items-center gap-1.5 rounded-full bg-primary/10 text-primary border border-primary/30 px-3 py-1 text-xs hover:bg-primary/20 transition-colors"
+              >
+                <BookOpen className="h-3 w-3" />
+                My plan
+                {!planIsLoading && (plan.marketBias || plan.keyLevels || plan.tradeIdeas) && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                )}
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-72">
+              <p className="text-sm font-medium mb-3">Today's Plan</p>
+              <PlanContent
+                plan={plan}
+                isLoading={planIsLoading}
+                onNavigate={() => navigate("/review?tab=planner")}
+              />
+            </PopoverContent>
+          </Popover>
+        </div>
       </div>
 
       {/* Mobile chip row — hidden on landscape phones where vertical space is tight */}
@@ -497,6 +597,8 @@ function TradeContent({ symbol }: { symbol: string }) {
                       liveMid={liveMid}
                       sentiment={asset?.sentiment ?? null}
                       upcomingRelevantEvents={upcomingRelevantEvents}
+                      plan={plan}
+                      planIsLoading={planIsLoading}
                       tradeEntry={tradeEntry}
                       conditionsMet={mobileConditionsMet}
                       currentSession={currentSession}
@@ -529,6 +631,20 @@ function TradeContent({ symbol }: { symbol: string }) {
               {chartState.kind === "not-on-plan" && (
                 <div className="absolute inset-0 flex items-center justify-center">
                   <NotOnPlanState name={instrument?.displayName ?? symbol} />
+                </div>
+              )}
+              {chartState.kind === "failed" && (
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="flex flex-col items-center gap-3 text-center">
+                    <p className="text-sm text-muted-foreground">Couldn&apos;t load chart data</p>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setChartRetryKey((k) => k + 1)}
+                    >
+                      Retry
+                    </Button>
+                  </div>
                 </div>
               )}
             </div>
@@ -606,6 +722,22 @@ function TradeContent({ symbol }: { symbol: string }) {
               displayDecimals={instrument?.displayDecimals ?? 5}
               onEnter={(e) => { setTradeEntry(e); setMobileTradeSheetOpen(false); }}
               onExit={() => { setTradeEntry(null); setMobileTradeSheetOpen(false); }}
+            />
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* Mobile plan sheet */}
+      <Sheet open={planSheetOpen} onOpenChange={setPlanSheetOpen}>
+        <SheetContent side="bottom" className="lg:hidden max-h-[70vh] overflow-y-auto" zIndex={200}>
+          <SheetHeader>
+            <SheetTitle>My Plan</SheetTitle>
+          </SheetHeader>
+          <div className="mt-4">
+            <PlanContent
+              plan={plan}
+              isLoading={planIsLoading}
+              onNavigate={() => { setPlanSheetOpen(false); navigate("/review?tab=planner"); }}
             />
           </div>
         </SheetContent>

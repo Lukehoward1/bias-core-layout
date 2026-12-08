@@ -27,6 +27,7 @@ import {
   Inbox,
   AlertCircle,
   X,
+  ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -49,8 +50,7 @@ function formatPeriod(dateStr: string): string {
   const parts = dateStr.split("-");
   const yy = (parts[0] ?? "").slice(-2);
   const mm = parseInt(parts[1] ?? "1", 10);
-  const dd = parseInt(parts[2] ?? "1", 10);
-  return `${PERIOD_MONTHS[mm - 1] ?? ""} ${dd} '${yy}`;
+  return `${PERIOD_MONTHS[mm - 1] ?? ""} '${yy}`;
 }
 
 const getMarketInterpretation = (eventName: string, currency: string) => {
@@ -160,13 +160,14 @@ export function EventDetailsModal({ event, isOpen, onClose, openedFromAlert = fa
   const { alerts, recurringSubscriptions, addAlert, scheduleAlert, addRecurringSubscription } = useAlertsContext();
 
   const [alertMode, setAlertMode] = useState<"once" | "event-series">("once");
+  const [alertsExpanded, setAlertsExpanded] = useState(false);
   const [historicalEvents, setHistoricalEvents] = useState<CalendarEvent[]>([]);
   const [isHistoryLoading, setIsHistoryLoading] = useState(false);
 
   // Must be called unconditionally before the `if (!event)` early return.
   const swipe = useSwipeToDismiss(onClose);
 
-  // Fetch 12-month history each time the modal opens for a new event.
+  // Fetch 24-month history each time the modal opens for a new event.
   // getLiveCalendarHistoricalEvents caches for 60 min, so repeated opens are cheap.
   useEffect(() => {
     if (!isOpen || !event) return;
@@ -207,12 +208,23 @@ export function EventDetailsModal({ event, isOpen, onClose, openedFromAlert = fa
       .filter((e) => e.event === safeEvent.event && e.actual !== "—")
       .sort((a, b) => a.date.localeCompare(b.date));
 
-    return filtered.map((e) => ({
+    const points = filtered.map((e) => ({
       period: formatPeriod(e.date),
       actual: parseEventValue(e.actual),
       forecast: parseEventValue(e.forecast) ?? undefined,
     }));
-  }, [historicalEvents, safeEvent.event]);
+
+    // Append the current event as a forecast-only column when it hasn't
+    // released yet — lets users see the upcoming expectation on the chart.
+    if (safeEvent.actual === "—" && safeEvent.forecast !== "—") {
+      const forecastVal = parseEventValue(safeEvent.forecast);
+      if (forecastVal !== null) {
+        points.push({ period: formatPeriod(safeEvent.date), actual: null, forecast: forecastVal });
+      }
+    }
+
+    return points;
+  }, [historicalEvents, safeEvent.event, safeEvent.actual, safeEvent.forecast, safeEvent.date]);
 
   const interpretation = useMemo(
     () => getMarketInterpretation(safeEvent.event, safeEvent.currency),
@@ -408,7 +420,7 @@ export function EventDetailsModal({ event, isOpen, onClose, openedFromAlert = fa
         />
 
         <DialogPrimitive.Content
-          className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 max-w-6xl w-[96vw] max-h-[92vh] overflow-y-auto scrollbar-hidden bg-background border border-border p-0 rounded-lg z-[10001]"
+          className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 max-w-6xl w-[96vw] max-h-[92vh] overflow-y-auto overflow-x-hidden overscroll-y-contain scrollbar-hidden bg-background border border-border p-0 rounded-lg z-[10001]"
           onPointerDown={(e) => { e.stopPropagation(); swipe.onPointerDown(e); }}
           onPointerMove={swipe.onPointerMove}
           onPointerUp={swipe.onPointerUp}
@@ -457,10 +469,21 @@ export function EventDetailsModal({ event, isOpen, onClose, openedFromAlert = fa
                     <Clock className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                     <span className="text-xs sm:text-sm font-medium">{formatCalendarEventDateLabel(safeEvent)}</span>
                   </div>
+
+                  {/* Alerts toggle — mobile only, collapses alert controls to save header height */}
+                  <button
+                    type="button"
+                    className="sm:hidden flex items-center gap-1 text-xs text-primary hover:underline mt-0.5"
+                    onClick={() => setAlertsExpanded((v) => !v)}
+                  >
+                    <Bell className="h-3 w-3" />
+                    Alerts
+                    <ChevronDown className={`h-3 w-3 transition-transform ${alertsExpanded ? 'rotate-180' : ''}`} />
+                  </button>
                 </div>
 
                 {/* Watchlist/Alert buttons — flex-1 spreads them across the full row on mobile */}
-                <div className="flex gap-2 sm:shrink-0">
+                <div className={`${alertsExpanded ? 'flex' : 'hidden sm:flex'} gap-2 sm:shrink-0`}>
                   <Button variant="outline" size="sm" className="gap-1.5 flex-1 sm:flex-none" onClick={handleAddToWatchlist}>
                     <Star className="h-3.5 w-3.5" />
                     Watchlist
@@ -485,7 +508,7 @@ export function EventDetailsModal({ event, isOpen, onClose, openedFromAlert = fa
               </div>
 
               {/* Toggle row — buttons flex-1 on mobile, description wraps to its own line */}
-              <div className="mt-2 sm:mt-3 flex gap-2 flex-wrap sm:flex-nowrap items-center">
+              <div className={`mt-2 sm:mt-3 ${alertsExpanded ? 'flex' : 'hidden sm:flex'} gap-2 flex-wrap sm:flex-nowrap items-center`}>
                 <Button
                   variant={alertMode === "once" ? "default" : "outline"}
                   size="sm"

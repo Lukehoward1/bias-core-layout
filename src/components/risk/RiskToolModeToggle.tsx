@@ -18,7 +18,7 @@ export function RiskToolModeToggle({ mode, onChange }: RiskToolModeToggleProps) 
         className={cn(
           "px-2.5 py-1 rounded-[4px] text-xs font-medium transition-colors leading-none",
           mode === "linked"
-            ? "bg-background text-foreground shadow-sm"
+            ? "bg-primary/15 text-primary"
             : "text-muted-foreground hover:text-foreground",
         )}
       >
@@ -31,7 +31,7 @@ export function RiskToolModeToggle({ mode, onChange }: RiskToolModeToggleProps) 
         className={cn(
           "px-2.5 py-1 rounded-[4px] text-xs font-medium transition-colors leading-none",
           mode === "manual"
-            ? "bg-background text-foreground shadow-sm"
+            ? "bg-primary/15 text-primary"
             : "text-muted-foreground hover:text-foreground",
         )}
       >
